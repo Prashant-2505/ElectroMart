@@ -30,23 +30,23 @@ export default function Footer() {
             </h3>
             <ul className="space-y-2.5 text-sm">
               <li>
-                <Link href="/products/cat_computers" className="hover:text-white transition-colors">
-                  Computers & Displays
+                <Link href="/search/laptop" className="hover:text-white transition-colors">
+                  Computers &amp; Laptops
                 </Link>
               </li>
               <li>
-                <Link href="/products/cat_audio" className="hover:text-white transition-colors">
-                  Audio & Speakers
+                <Link href="/search/monitor" className="hover:text-white transition-colors">
+                  Monitors &amp; Displays
                 </Link>
               </li>
               <li>
-                <Link href="/products/cat_mobile" className="hover:text-white transition-colors">
-                  Phones & Wearables
+                <Link href="/search/buds" className="hover:text-white transition-colors">
+                  Audio &amp; Earbuds
                 </Link>
               </li>
               <li>
-                <Link href="/products/cat_gaming" className="hover:text-white transition-colors">
-                  Gaming & Creator
+                <Link href="/search/phone" className="hover:text-white transition-colors">
+                  Smartphones
                 </Link>
               </li>
               <li>

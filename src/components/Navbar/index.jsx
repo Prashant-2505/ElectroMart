@@ -90,6 +90,21 @@ export default function Navbar() {
       active ? 'text-ink' : 'text-ink-secondary hover:text-ink'
     }`;
 
+  const resolveCatHref = (terms) => {
+    const match = categories.find((c) =>
+      terms.some(
+        (t) =>
+          (c.slug || '').toLowerCase().includes(t) ||
+          (c.name || '').toLowerCase().includes(t)
+      )
+    );
+    return match ? `/products/${match._id}` : '/products/all';
+  };
+
+  const computersHref = resolveCatHref(['computer', 'laptop']);
+  const audioHref = resolveCatHref(['audio', 'headphone']);
+  const phonesHref = resolveCatHref(['phone', 'mobile']);
+
   return (
     <header
       ref={navRef}
@@ -144,20 +159,20 @@ export default function Navbar() {
             />
           </button>
           <Link
-            href="/products/cat_computers"
-            className={navLinkClass(pathname.includes('computers') || pathname.includes('laptops'))}
+            href={computersHref}
+            className={navLinkClass(pathname === computersHref)}
           >
             Computers
           </Link>
           <Link
-            href="/products/cat_audio"
-            className={navLinkClass(pathname.includes('audio') || pathname.includes('headphone'))}
+            href={audioHref}
+            className={navLinkClass(pathname === audioHref)}
           >
             Audio
           </Link>
           <Link
-            href="/products/cat_mobile"
-            className={navLinkClass(pathname.includes('mobile') || pathname.includes('smartphone'))}
+            href={phonesHref}
+            className={navLinkClass(pathname === phonesHref)}
           >
             Phones
           </Link>

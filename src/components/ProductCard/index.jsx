@@ -20,12 +20,16 @@ export default function ProductCard({ data, priority = false }) {
   const [added, setAdded] = useState(false);
   const [selectedColor, setSelectedColor] = useState(data?.colors?.[0] || 'Default');
 
+  const [imgError, setImgError] = useState(false);
+
   if (!data) return null;
 
-  const primaryImg = getProductImage(data, 0);
-  const secondaryImg = data?.photos?.[1] && data.photos[1] !== primaryImg
-    ? data.photos[1]
-    : primaryImg;
+  const fallbackImg = getProductImage({ productName: data.productName, photos: [] }, 0);
+  const primaryImg = imgError ? fallbackImg : getProductImage(data, 0);
+  const secondaryImg =
+    !imgError && data?.photos?.[1] && data.photos[1] !== primaryImg
+      ? data.photos[1]
+      : primaryImg;
   const effectivePrice = getEffectivePrice(data);
   const discount = getDiscountPercent(data);
   const outOfStock = Number(data.quantity) === 0;
@@ -57,6 +61,7 @@ export default function ProductCard({ data, priority = false }) {
           fill
           priority={priority}
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+          onError={() => setImgError(true)}
           className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
         />
 
