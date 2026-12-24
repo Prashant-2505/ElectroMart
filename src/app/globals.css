@@ -3,7 +3,41 @@
 @tailwind utilities;
 
 :root {
-  background: #ecf0f1;
+  --bg-surface: #f8f9fb;
+  --bg-card: #ffffff;
+  --ink-primary: #0f172a;
+  --ink-secondary: #475569;
+  --border-subtle: #e5e7eb;
+  --accent-primary: #0066ff;
 }
 
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
 
+body {
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+  overflow-x: hidden;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #eceff3 25%, #f5f7fa 50%, #eceff3 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}

@@ -1,32 +1,39 @@
-import connectToDb from "@/database";
-import User from "@/models/user";
-import { NextResponse } from "next/server";
+import connectToDb, { isDbConfigured } from '@/database';
+import { requireAdmin } from '@/middleware/AuthUser';
+import User from '@/models/user';
+import { NextResponse } from 'next/server';
 
+export const dynamic = 'force-dynamic';
 
+export async function GET() {
+  const { errorResponse } = await requireAdmin();
+  if (errorResponse) return errorResponse;
 
-export const dynamic = "force-dynamic";
-
-export async function GET(res) {
-    try {
-        await connectToDb()
-        const users = await User.find({})
-        if (users) {
-            return NextResponse.json({
-                success: true,
-                message: "All users fetched successfully",
-                users
-            })
-        }
-        else {
-            return NextResponse.json({
-                success: false,
-                message: "Failed to get users",
-            })
-        }
-    } catch (error) {
-        return NextResponse.json({
-            success: false,
-            message: "internal server error occurred while etching users",
-        })
+  try {
+    if (!isDbConfigured()) {
+      return NextResponse.json({
+        success: true,
+        users: [],
+        message: 'Database not configured.',
+      });
     }
+
+    await connectToDb();
+    const users = await User.find({})
+      .select('-password')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return NextResponse.json({
+      success: true,
+      message: 'All users fetched successfully.',
+      users,
+    });
+  } catch (error) {
+    console.error('Admin allUser error:', error.message);
+    return NextResponse.json(
+      { success: false, message: 'Internal server error while fetching users.' },
+      { status: 500 }
+    );
+  }
 }

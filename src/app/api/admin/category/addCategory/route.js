@@ -1,62 +1,58 @@
-import connectToDb from '@/database/index';
+import connectToDb, { isDbConfigured } from '@/database/index';
+import { invalidateCatalogCache } from '@/lib/catalog';
+import { requireAdmin } from '@/middleware/AuthUser';
+import ProductCategory from '@/models/category';
 import { NextResponse } from 'next/server';
-import ProductCategory from '@/models/category'
-import AuthUser from '@/middleware/AuthUser';
 
-
-export const dynamic = "force-dynamic";
-
+export const dynamic = 'force-dynamic';
 
 export async function POST(req) {
+  const { errorResponse } = await requireAdmin();
+  if (errorResponse) return errorResponse;
+
+  try {
+    if (!isDbConfigured()) {
+      return NextResponse.json(
+        { success: false, message: 'Database not configured.' },
+        { status: 503 }
+      );
+    }
+
     await connectToDb();
+    const raw = await req.json();
+    const name = typeof raw === 'string' ? raw.trim() : String(raw?.name || '').trim();
+    const photos = typeof raw === 'object' && raw?.photos ? raw.photos : undefined;
 
-    // middleware to check user logged in or is a admin
-    const isAuthUser = await AuthUser(req)
-    if (isAuthUser.role === 'admin') {
-        const name = await req.json();
-        if (!name) {
-            return NextResponse.json({
-                success: false,
-                message: "Please fill all required fields",
-            });
-        }
-
-        try {
-
-            const existingCategory = await ProductCategory.findOne({ name })
-            if (existingCategory) {
-                return NextResponse.json({
-                    success: false,
-                    message: "Category already exists",
-                });
-            }
-
-
-            const newCategory = await ProductCategory.create({ name })
-            if (newCategory) {
-                return NextResponse.json({
-                    success: true,
-                    message: "Category added successfully.",
-                });
-            }
-
-        } catch (error) {
-            console.log("Error while adding new category. Please try again");
-
-            return NextResponse.json({
-                success: false,
-                message: "Error while adding new category. Please try again",
-            });
-        }
-
+    if (!name) {
+      return NextResponse.json(
+        { success: false, message: 'Please enter a category name.' },
+        { status: 400 }
+      );
     }
 
-    else {
-        return NextResponse.json({
-            success: false,
-            message: "Not Authorized",
-        });
+    const existing = await ProductCategory.findOne({ name });
+    if (existing) {
+      return NextResponse.json(
+        { success: false, message: 'Category already exists.' },
+        { status: 409 }
+      );
     }
 
+    const newCategory = await ProductCategory.create({
+      name,
+      ...(photos ? { photos } : {}),
+    });
+    await invalidateCatalogCache();
 
+    return NextResponse.json(
+      { success: true, message: 'Category added successfully.', newCategory },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error('Add category error:', error.message);
+    return NextResponse.json(
+      { success: false, message: 'Error while adding category.' },
+      { status: 500 }
+    );
+  }
 }

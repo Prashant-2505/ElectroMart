@@ -1,195 +1,285 @@
-'use client'
+'use client';
 
+import React, { useEffect, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
+import { FiLogOut, FiPackage, FiUser } from 'react-icons/fi';
 import { useAuth } from '@/context/authContext';
 import { logout } from '@/services/auth/logout';
-import { token } from '@/services/auth/token';
-import { Tabs, Tab, Card, CardBody, Input, Button, Spinner } from '@nextui-org/react';
-import { useRouter } from 'next/navigation';
-import React, { useEffect, useState } from 'react';
-import { getAllOrders, userUpdate } from '@/services/user'
+import { getAllOrders, userUpdate } from '@/services/user';
+import { formatINR, formatShortDate } from '@/lib/format';
 
+export default function ProfilePage() {
+  const router = useRouter();
+  const [auth, setAuth] = useAuth();
 
-const Page = () => {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [address, setAddress] = useState('');
+  const [password, setPassword] = useState('');
+  const [orders, setOrders] = useState([]);
+  const [loadingOrders, setLoadingOrders] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const { data } = await token();
-        if (!data.token) {
-          router.push('/login');
-        }
+    if (auth?.loading) return;
+    if (!auth?.user) {
+      router.replace('/login');
+      return;
+    }
+    setName(auth.user.name || '');
+    setEmail(auth.user.email || '');
+    setAddress(auth.user.address || '');
 
-      } catch (error) {
-        console.error(error);
+    const loadOrders = async () => {
+      try {
+        setLoadingOrders(true);
+        const { data } = await getAllOrders();
+        if (data?.success) {
+          setOrders(data.orders || []);
+        }
+      } catch {
+        // Ignore gracefully
+      } finally {
+        setLoadingOrders(false);
       }
     };
-
-    fetchData();
-  }, []); // Run only on mount
-
-  const [auth, setAuth] = useAuth();
-  const [updateLoading, setUpdateLoading] = useState(false);
-  const [logoutLoading, setLogoutLoading] = useState(false);
-
-  const router = useRouter();
-
-  const [name, setName] = useState(auth?.user?.name);
-  const [email, setEmail] = useState(auth?.user?.email);
-  const [password, setPassword] = useState("");
-  const [address, setAddress] = useState(auth?.user?.address);
-
-
-  // order details
-  const [order, setOrder] = useState([])
-  const [buyer, setBuyer] = useState()
-
+    loadOrders();
+  }, [auth?.loading, auth?.user?.id]);
 
   const handleLogout = async () => {
     try {
-      setLogoutLoading(true);
-      const { data } = await logout();
-
-      if (data.success) {
-        alert(data.message);
-        localStorage.removeItem('auth');
-        setAuth(null);
-        setLogoutLoading(false);
-        router.push('/login');
-      } else {
-        alert(data.message);
-        setLogoutLoading(false);
-      }
-    } catch (error) {
-      console.error(error);
+      await logout();
+      setAuth(null);
+      toast.success('Signed out');
+      router.push('/login');
+    } catch {
+      toast.error('Failed to sign out.');
     }
   };
 
-
-  // update user function is not completed yet
-  const handleUpdate = async () => {
+  const handleUpdate = async (e) => {
+    e.preventDefault();
     try {
-      const { data } = await userUpdate({ name, email, address, password })
-      if (data.success) {
-        alert("Profile updated successfully")
-        setAuth({ ...auth, user: data.updatedUser })
+      setSaving(true);
+      const { data } = await userUpdate({
+        name,
+        address,
+        ...(password ? { password } : {}),
+      });
+      if (data?.success) {
+        setAuth({ ...auth, user: data.updatedUser });
+        setPassword('');
+        toast.success('Profile updated successfully');
+      } else {
+        toast.error(data?.message || 'Could not update profile.');
       }
     } catch (error) {
-      console.log(error)
+      toast.error(error?.response?.data?.message || 'Error updating profile.');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const getAllOrder = async () => {
-    const { data } = await getAllOrders(auth?.user?.id)
-    console.log(data)
-
-
-    if (data.success) {
-      setOrder(data?.orders)
-    }
+  if (auth?.loading || !auth?.user) {
+    return (
+      <main className="max-w-6xl mx-auto px-4 py-12">
+        <div className="skeleton h-12 w-48 rounded-xl mb-8" />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="skeleton h-72 lg:col-span-2 rounded-2xl" />
+          <div className="skeleton h-72 rounded-2xl" />
+        </div>
+      </main>
+    );
   }
 
-  useEffect(() => {
-    getAllOrder()
-  }, [auth])
-
-
-  const textStyle =
-    ` text-[13px]`
-
-
   return (
-    <div className='flex flex-col w-full pt-[6rem]'>
-      <div className="flex justify-between items-center p-4 border-b-[2px] w-[90%] m-auto border-black">
-        <h1 className='font-bold text-2xl text-center'>My Account</h1>
-        <Button onClick={handleLogout}>
-          {logoutLoading ? <Spinner color='warning' /> : 'Log out'}
-        </Button>
+    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-8 border-b border-slate-200">
+        <div>
+          <h1 className="font-display text-3xl font-bold tracking-tight text-ink">
+            My Account
+          </h1>
+          <p className="text-sm text-ink-secondary mt-1">{auth.user.email}</p>
+        </div>
+        <div className="flex items-center gap-3">
+          {auth.user.role === 'admin' && (
+            <Link
+              href="/adminprofile"
+              className="px-4 py-2 rounded-xl bg-accent-soft text-accent text-sm font-semibold hover:bg-blue-100 transition-colors"
+            >
+              Admin Console
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-ink hover:bg-slate-50 transition-colors"
+          >
+            <FiLogOut className="w-4 h-4" />
+            Sign out
+          </button>
+        </div>
       </div>
 
-      <div className="w-[90%] m-auto flex justify-between  mt-12 gap-4 sm:flex-col-reverse md:flex-col-reverse lg:flex-col-reverse">
-        <div className="order w-full sm:h-[50vh] md:h-[50vh] lg:h-[50vh]  overflow-scroll">
-          <h1 className='font-bold text-xl'>Product Order</h1>
-          {order.length === 0 ? <p>You haven't order any Product  yet.</p> : null}
-          <div className='mt-5'>
-            {order.map((orderItem) => (
-              <div
-                key={orderItem._id}>
-                {orderItem.products.map((productItem) => (
-                  <div
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Orders */}
+        <section className="lg:col-span-7 space-y-4">
+          <h2 className="font-display text-xl font-bold text-ink flex items-center gap-2">
+            <FiPackage className="w-5 h-5 text-accent" />
+            Order History
+          </h2>
+
+          {loadingOrders ? (
+            <div className="skeleton h-44 rounded-2xl" />
+          ) : orders.length === 0 ? (
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-10 text-center shadow-soft">
+              <p className="font-display font-semibold text-ink mb-1">No orders yet</p>
+              <p className="text-sm text-ink-secondary mb-5">
+                When you place an order, it will appear here with live status updates.
+              </p>
+              <Link
+                href="/products/all"
+                className="inline-flex items-center px-5 py-2.5 rounded-xl bg-ink text-white text-sm font-semibold hover:bg-slate-800 transition-colors"
+              >
+                Browse Products
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {orders.map((order) => {
+                const items = order.items?.length
+                  ? order.items
+                  : (order.products || []).map((p) => ({
+                      productName: p?.productName,
+                      price: p?.discountedPrice || p?.price,
+                      image: p?.photos?.[0],
+                      quantity: 1,
+                    }));
+
+                return (
+                  <article
+                    key={order._id}
+                    className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-soft space-y-4"
                   >
-                    <div className=" flex justify-between items-center rounded-md bg-gray-300 w-full my-3 px-3 shadow-md cursor-pointer hover:shadow-none duration-150 ease-out">
-                      <img className=' h-[100px] w-[100px] rounded-md p-3'
-                        key={productItem._id}
-                        src={productItem?.photos[0]} alt="" />
-                      <p className={textStyle}>{productItem?.productName}</p>
-                      <p className={textStyle}>Price: <span className=' font-semibold'>{productItem?.price}</span></p>
-                      <p className={`${textStyle} sm:hidden`}>Order Date: <span className=' font-semibold'>{productItem?.createdAt.slice(0, 10)}</span></p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 text-xs">
+                      <span className="text-ink-muted">
+                        Placed{' '}
+                        <span className="font-semibold text-ink">
+                          {formatShortDate(order.createdAt)}
+                        </span>
+                      </span>
+                      <span className="px-2.5 py-1 rounded-full bg-surface-muted text-ink font-semibold">
+                        {order.status}
+                      </span>
                     </div>
-                  </div>
-                ))}
+
+                    <div className="space-y-3">
+                      {items.map((item, idx) => (
+                        <div key={idx} className="flex items-center gap-3.5">
+                          <div className="relative w-14 h-12 rounded-lg overflow-hidden bg-[#F3F4F6] shrink-0">
+                            <Image
+                              src={item?.image || '/image/laptop-silver.jpg'}
+                              alt={item?.productName || 'Order item'}
+                              fill
+                              sizes="56px"
+                              className="object-cover"
+                            />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold text-ink truncate">
+                              {item?.productName}
+                            </p>
+                            <p className="text-xs text-ink-muted">
+                              Qty {item?.quantity || 1}
+                              {item?.color ? ` · ${item.color}` : ''}
+                            </p>
+                          </div>
+                          <p className="text-sm font-bold text-ink tabular-nums">
+                            {formatINR(item?.price || 0)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Account Details Form */}
+        <section className="lg:col-span-5">
+          <div className="bg-white border border-slate-200/80 rounded-3xl p-6 shadow-soft">
+            <h2 className="font-display text-lg font-bold text-ink flex items-center gap-2 mb-5">
+              <FiUser className="w-4 h-4 text-accent" />
+              Account Details
+            </h2>
+
+            <form onSubmit={handleUpdate} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+                  Full Name
+                </label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full h-11 px-3.5 rounded-xl bg-surface-muted border border-slate-200 focus:border-accent focus:bg-white outline-none text-sm text-ink"
+                />
               </div>
-            ))}
+
+              <div>
+                <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+                  Email Address
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  disabled
+                  className="w-full h-11 px-3.5 rounded-xl bg-slate-100 border border-slate-200 text-sm text-ink-muted cursor-not-allowed"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+                  Delivery Address
+                </label>
+                <textarea
+                  rows={3}
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="Enter your delivery address for faster checkout"
+                  className="w-full p-3.5 rounded-xl bg-surface-muted border border-slate-200 focus:border-accent focus:bg-white outline-none text-sm text-ink resize-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+                  New Password (optional)
+                </label>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Leave blank to keep current password"
+                  className="w-full h-11 px-3.5 rounded-xl bg-surface-muted border border-slate-200 focus:border-accent focus:bg-white outline-none text-sm text-ink"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-full h-11 rounded-xl bg-ink text-white text-sm font-semibold hover:bg-slate-800 disabled:bg-slate-300 transition-colors"
+              >
+                {saving ? 'Saving...' : 'Save Changes'}
+              </button>
+            </form>
           </div>
-
-        </div>
-
-        <div className="profile ">
-          <Tabs aria-label="Options" >
-            <Tab key="Sign in" title="Account Details" className=''>
-              <Card className=" w-[50vw] sm:w-full md:w-full lg:w-full">
-                <CardBody>
-                  <form action="" className="flex flex-col justify-between items-center ">
-                    <Input
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      className="mb-[2rem]"
-                      type="text"
-                      label="Name"
-                      placeholder="Enter your name"
-                    />
-                    <Input
-                      value={email}
-                      disabled
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="mb-[2rem]"
-                      type="email"
-                      label="Email"
-                      placeholder="Enter your email"
-                    />
-                    <Input
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="mb-[2rem]"
-                      type="text"
-                      label="Password"
-                      placeholder="Enter your password"
-                    />
-
-
-                    {address === null ? '' :
-
-                      <Input
-                        value={address}
-                        onChange={(e) => setAddress(e.target.value)}
-                        className="mb-[2rem]"
-                        type="text"
-                        label="Address"
-                        placeholder="Enter your address"
-                      />
-
-                    }
-                    <Button onClick={handleUpdate}>
-                      {updateLoading ? <Spinner color='warning' /> : 'Update'}
-                    </Button>
-                  </form>
-                </CardBody>
-              </Card>
-            </Tab>
-          </Tabs>
-        </div>
+        </section>
       </div>
-    </div>
+    </main>
   );
-};
-
-export default Page;
+}

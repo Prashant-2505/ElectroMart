@@ -1,56 +1,67 @@
-// 'use client'
+'use client';
 
-import React, { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
-import { useRouter } from 'next/navigation';
+import React from 'react';
+import Link from 'next/link';
+import { FiArrowRight } from 'react-icons/fi';
 
-const Index = ({allCategory,allSubCategories}) => {
-  const liStyle = `
-    font-semibold
-    text-gray-600 
-    mt-2 
-    hover:bg-white hover:text-gray-600 
-    transition ease-in-out 
-    cursor-pointer
-    rounded-md p-2
-    text-center
-  `;
-
- 
-
-  const router = useRouter();
-
-
-
+export default function DropMenu({
+  allCategory = [],
+  allSubCategories = {},
+  onClose,
+}) {
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.5, delay: 0.3 }}
-      className=' absolute
-      left-10 md:left-[32%]  right-10  h-auto md:h-[50vh]  md:w-[65vw]   rounded-lg  flex md:flex-wrap shadow-xl  bg-gray-200 gap-4
-      justify-evenly overflow-scroll'
-    >
-      {allCategory.map((category) => (
-        <div key={category._id}>
-          <h1 className=' border-2  rounded-md p-4 text-lg font-semibold underline'>
-            {category.name}
-          </h1>
-          <ul className=' px-4 pb-3'>
-            {allSubCategories[category._id]?.map((subCategory) => (
-              <li
-                onClick={() => router.push(`/products/${subCategory._id}`)}
-                className={liStyle}
-                key={subCategory._id}
-              >
-                {subCategory.name}
-              </li>
-            ))}
-          </ul>
+    <div className="hidden md:block absolute inset-x-0 top-16 bg-white border-b border-slate-200 shadow-elevated z-30">
+      <div className="max-w-7xl mx-auto px-6 lg:px-8 py-8">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-8">
+          {allCategory.map((category) => {
+            const subs = allSubCategories[String(category._id)] || [];
+            return (
+              <div key={category._id} className="space-y-3">
+                <Link
+                  href={`/products/${category._id}`}
+                  onClick={onClose}
+                  className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-ink hover:text-accent transition-colors"
+                >
+                  {category.name}
+                  <FiArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                {category.description && (
+                  <p className="text-xs text-ink-muted leading-relaxed">
+                    {category.description}
+                  </p>
+                )}
+                <ul className="space-y-1.5 pt-1">
+                  {subs.map((sub) => (
+                    <li key={sub._id}>
+                      <Link
+                        href={`/products/${sub._id}`}
+                        onClick={onClose}
+                        className="block py-1 text-sm text-ink-secondary hover:text-ink transition-colors"
+                      >
+                        {sub.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </div>
-      ))}
-    </motion.div>
-  );
-};
 
-export default Index;
+        <div className="mt-8 pt-5 border-t border-slate-100 flex items-center justify-between text-sm">
+          <span className="text-ink-muted">
+            Free express shipping on orders above ₹2,999 · 2-year official warranty
+          </span>
+          <Link
+            href="/products/all"
+            onClick={onClose}
+            className="font-semibold text-accent hover:text-accent-hover inline-flex items-center gap-1"
+          >
+            Explore full catalog
+            <FiArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

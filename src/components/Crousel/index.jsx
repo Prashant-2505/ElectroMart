@@ -1,101 +1,81 @@
-'use client'
-import { motion } from 'framer-motion';
-import React, { useState, useEffect } from "react";
-import Slider from "react-slick";
-import 'swiper/swiper-bundle.css';
-import 'swiper/css';
-import 'swiper/css/navigation';
-import 'swiper/css/pagination';
-import 'swiper/css/scrollbar';
-import { useRouter } from "next/navigation";
-import './crousel.css';
+'use client';
 
-import "slick-carousel/slick/slick.css";
-import "slick-carousel/slick/slick-theme.css";
+import React, { useRef } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
+import ProductCard from '@/components/ProductCard';
 
-import ProductCard from '@/components/ProductCard/index';
+export default function Crousel({ data = [], type = 'category' }) {
+  const scrollerRef = useRef(null);
 
-const Index = ({ data, type }) => {
-  const [mediumScreen, setMediumScreen] = useState(false);
-  const [smallScreen, setSmallScreen] = useState(false);
-  const [xtraSmallScreen, setXtraSmallScreen] = useState(false);
+  if (!Array.isArray(data) || data.length === 0) return null;
 
-  const route = useRouter();
-
-  useEffect(() => {
-    // Function to update mediumScreen and smallScreen based on window width
-    const handleResize = () => {
-      setMediumScreen(window.innerWidth >= 768);
-      setSmallScreen(window.innerWidth <= 639);
-      setXtraSmallScreen(window.innerWidth <= 414)
-    };
-
-    // Initial call to set the initial values
-    handleResize();
-
-    // Add a resize event listener
-    window.addEventListener('resize', handleResize);
-
-    // Clean up the event listener on component unmount
-    return () => {
-      window.removeEventListener('resize', handleResize);
-    };
-  }, []);
-
-  const settings = {
-    infinite: true,
-    speed: 500,
-    slidesToShow: xtraSmallScreen ? 1 : smallScreen ? 2 : mediumScreen ? 3 : 5,
-    slidesToScroll: 1
-  };
-
-  const settings2 = {
-    infinite: true,
-    speed: 500,
-    slidesToShow: xtraSmallScreen ? 1 : smallScreen ? 2 : mediumScreen ? 3 : 5,
-    slidesToScroll: 1
+  const scroll = (direction) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const distance = Math.max(280, Math.round(el.clientWidth * 0.75));
+    el.scrollBy({ left: direction * distance, behavior: 'smooth' });
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      whileInView={{ opacity: 1 }}
-      transition={{ duration: 1, delay: 0.5 }}
-    >
-      <div className={`w-full h-full p-9 ${mediumScreen ? 'md:w-full' : ''} sm:p-2`}>
-        {type === 'product' ? (
-          <Slider className="w-full h-90%" {...settings2}>
-            {data.map((slide, i) => (
-              <div key={i} className="">
-                <ProductCard page={'homePage'} data={slide} />
-              </div>
-            ))}
-          </Slider>
-        ) : (
-          <Slider className="w-full" {...settings}>
-            {data.map((slide, i) => (
-              <div
-                className=""
-                key={i}
-                onClick={() => route.push(`/products/${slide._id}`)}
-              >
-                <div className="h-90% mx-3 cursor-pointer shadow-md shadow-slate-300 hover:scale-105 duration-400 ease-linear rounded-md">
-                  <img
-                    className="h-80% w-full rounded-md"
-                    src={slide.photos}
-                    alt="product photo"
-                  />
-                  <p className="h-20% flex justify-center items-center font-semibold uppercase">
-                    {slide.name}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </Slider>
-        )}
-      </div>
-    </motion.div>
-  );
-};
+    <div className="relative group/carousel">
+      <button
+        type="button"
+        aria-label="Scroll left"
+        onClick={() => scroll(-1)}
+        className="hidden sm:flex items-center justify-center w-10 h-10 rounded-full bg-white border border-slate-200 shadow-soft text-ink hover:bg-ink hover:text-white transition-all absolute -left-3 top-1/2 -translate-y-1/2 z-10 opacity-0 group-hover/carousel:opacity-100"
+      >
+        <FiChevronLeft className="w-5 h-5" />
+      </button>
 
-export default Index;
+      <div
+        ref={scrollerRef}
+        className="flex gap-4 sm:gap-5 overflow-x-auto snap-x snap-mandatory hide-scrollbar pb-2 scroll-smooth"
+      >
+        {type === 'product'
+          ? data.map((product) => (
+              <div
+                key={product._id}
+                className="snap-start shrink-0 w-[260px] sm:w-[285px]"
+              >
+                <ProductCard data={product} />
+              </div>
+            ))
+          : data.map((sub) => (
+              <Link
+                key={sub._id}
+                href={`/products/${sub._id}`}
+                className="snap-start shrink-0 w-[160px] sm:w-[195px] group"
+              >
+                <div className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden transition-all duration-300 group-hover:shadow-elevated group-hover:border-slate-300">
+                  <div className="relative aspect-[4/3] bg-[#F3F4F6] overflow-hidden">
+                    <Image
+                      src={sub.photos || '/image/laptop-silver.jpg'}
+                      alt={sub.name}
+                      fill
+                      sizes="200px"
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  </div>
+                  <div className="px-3.5 py-3 text-center">
+                    <p className="font-display font-semibold text-sm text-ink group-hover:text-accent transition-colors">
+                      {sub.name}
+                    </p>
+                  </div>
+                </div>
+              </Link>
+            ))}
+      </div>
+
+      <button
+        type="button"
+        aria-label="Scroll right"
+        onClick={() => scroll(1)}
+        className="hidden sm:flex items-center justify-center w-10 h-10 rounded-full bg-white border border-slate-200 shadow-soft text-ink hover:bg-ink hover:text-white transition-all absolute -right-3 top-1/2 -translate-y-1/2 z-10 opacity-0 group-hover/carousel:opacity-100"
+      >
+        <FiChevronRight className="w-5 h-5" />
+      </button>
+    </div>
+  );
+}

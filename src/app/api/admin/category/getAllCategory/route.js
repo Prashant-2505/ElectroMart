@@ -1,38 +1,23 @@
-import connectToDb from '@/database/index';
 import { NextResponse } from 'next/server';
-import ProductCategory from '@/models/category'
+import { getNavigationData } from '@/lib/catalog';
 
+export const dynamic = 'force-dynamic';
 
-export const dynamic = "force-dynamic";
-
-
-export async function GET(req) {
-    await connectToDb();
-   
-        try {
-
-            const AllCategory = await ProductCategory.find({})
-            if (AllCategory) {
-                return NextResponse.json({
-                    AllCategory,
-                    success: true,
-                    message: "Category fetched successfully",
-                });
-            }
-            return NextResponse.json({
-                success: false,
-                message: "Error while getting all category. Please try again",
-            });
-
-        } catch (error) {
-            console.log("Error while getting all category. Please try again");
-
-            return NextResponse.json({
-                success: false,
-                message: "Error while getting all category. Please try again",
-            });
-        }
-
- 
-
+export async function GET() {
+  try {
+    const result = await getNavigationData();
+    return NextResponse.json(
+      {
+        AllCategory: result.data.categories,
+        success: true,
+        message: 'Categories fetched successfully.',
+      },
+      { headers: { 'X-Cache': result.cacheStatus } }
+    );
+  } catch {
+    return NextResponse.json(
+      { success: false, message: 'Error while getting categories.' },
+      { status: 500 }
+    );
+  }
 }

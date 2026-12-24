@@ -1,57 +1,57 @@
-import connectToDb from '@/database/index';
+import connectToDb, { isDbConfigured } from '@/database/index';
+import { invalidateCatalogCache } from '@/lib/catalog';
+import { requireAdmin } from '@/middleware/AuthUser';
+import ProductSubCategory from '@/models/subCategory';
 import { NextResponse } from 'next/server';
-import ProductSubCategory from '@/models/subCategory'
-import AuthUser from '@/middleware/AuthUser';
 
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic';
 
 export async function POST(req) {
-    await connectToDb();
+  const { errorResponse } = await requireAdmin();
+  if (errorResponse) return errorResponse;
 
-    // middleware to check user logged in or is an admin
-    const authUser = await AuthUser(req);
-
-    if (authUser.role !== 'admin') {
-        return NextResponse.json({
-            success: false,
-            message: "Not Authorized",
-        });
+  try {
+    if (!isDbConfigured()) {
+      return NextResponse.json(
+        { success: false, message: 'Database not configured.' },
+        { status: 503 }
+      );
     }
 
+    await connectToDb();
     const { name, parentCategory, photos } = await req.json();
 
     if (!name || !parentCategory) {
-        return NextResponse.json({
-            success: false,
-            message: "Please fill all required fields",
-        });
+      return NextResponse.json(
+        { success: false, message: 'Please fill all required fields.' },
+        { status: 400 }
+      );
     }
 
-    try {
-        const existingSubCategory = await ProductSubCategory.findOne({ name });
-
-        if (existingSubCategory) {
-            return NextResponse.json({
-                success: false,
-                message: "SubCategory already exists",
-            });
-        }
-
-        const newSubCategory = await ProductSubCategory.create({ name, parentCategory,photos });
-
-        if (newSubCategory) {
-            return NextResponse.json({
-                success: true,
-                message: "SubCategory added successfully.",
-            });
-        }
-
-    } catch (error) {
-        console.error("Error while adding a new SubCategory. Please try again", error);
-
-        return NextResponse.json({
-            success: false,
-            message: "Error while adding a new SubCategory. Please try again",
-        });
+    const existing = await ProductSubCategory.findOne({ name: name.trim() });
+    if (existing) {
+      return NextResponse.json(
+        { success: false, message: 'Subcategory already exists.' },
+        { status: 409 }
+      );
     }
+
+    const newCategory = await ProductSubCategory.create({
+      name: name.trim(),
+      parentCategory,
+      photos: photos || '/image/laptop-silver.jpg',
+    });
+    await invalidateCatalogCache();
+
+    return NextResponse.json(
+      { success: true, message: 'Subcategory added successfully.', newCategory },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error('Add subcategory error:', error.message);
+    return NextResponse.json(
+      { success: false, message: 'Error while adding subcategory.' },
+      { status: 500 }
+    );
+  }
 }

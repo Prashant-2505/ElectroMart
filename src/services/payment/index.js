@@ -1,34 +1,21 @@
-import axios from "axios";
+import axios from 'axios';
 
-// productPayment function
-export const productPayment = async ({amount}) => {
-    try {
-        const res = await axios.post('/api/razorpay', { amount },
-            {
-                headers: {
-                    'Content-Type': 'application/json'
-                }
-            });
-        return res;
-    } catch (error) {
-        console.error("Error:", error);
-        throw error;
-    }
+export const productPayment = async ({ cart }) => {
+  return axios.post(
+    '/api/razorpay',
+    { cart },
+    { headers: { 'Content-Type': 'application/json' } }
+  );
 };
 
-
-// // productPayment function
-// export const productPaymentVerify = async ({razorpay_payment_id,razorpay_order_id,razorpay_signature}) => {
-//     try {
-//         const res = await axios.post('/api/paymentVerify', { razorpay_payment_id,razorpay_order_id,razorpay_signature },
-//             {
-//                 headers: {
-//                     'Content-Type': 'application/json'
-//                 }
-//             });
-//         return res;
-//     } catch (error) {
-//         console.error("Error:", error);
-//         throw error;
-//     }
-// };
+export const productPaymentVerify = async ({
+  razorpay_payment_id,
+  razorpay_order_id,
+  razorpay_signature,
+}) => {
+  return axios.post(
+    '/api/paymentverify',
+    { razorpay_payment_id, razorpay_order_id, razorpay_signature },
+    { headers: { 'Content-Type': 'application/json' } }
+  );
+};

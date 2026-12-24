@@ -1,57 +1,52 @@
-import connectToDb from '@/database/index';
+import connectToDb, { isDbConfigured } from '@/database/index';
+import { invalidateCatalogCache } from '@/lib/catalog';
+import { isValidObjectId } from '@/lib/format';
+import { requireAdmin } from '@/middleware/AuthUser';
+import SubCategory from '@/models/subCategory';
 import { NextResponse } from 'next/server';
-import subCategory from '@/models/subCategory'
-import AuthUser from '@/middleware/AuthUser';
 
-
-export const dynamic = "force-dynamic";
-
+export const dynamic = 'force-dynamic';
 
 export async function DELETE(req) {
+  const { errorResponse } = await requireAdmin();
+  if (errorResponse) return errorResponse;
+
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id');
+    if (!id || !isValidObjectId(id)) {
+      return NextResponse.json(
+        { success: false, message: 'Valid subcategory ID is required.' },
+        { status: 400 }
+      );
+    }
+
+    if (!isDbConfigured()) {
+      return NextResponse.json(
+        { success: false, message: 'Database not configured.' },
+        { status: 503 }
+      );
+    }
+
     await connectToDb();
-
-    const isAuthUser = await AuthUser(req)
-    if (isAuthUser.role === 'admin') {
-        const { searchParams } = new URL(req.url);
-        const id = searchParams.get('id');
-        if (!id) {
-            return NextResponse.json({
-                success: false,
-                message: " Product not found",
-            });
-        }
-
-        try {
-            const deleteCategory = await subCategory.findByIdAndDelete(id)
-            if (deleteCategory) {
-                return NextResponse.json({
-                    success: true,
-                    message: "sub Category deleted successfully",
-                });
-            }
-
-            return NextResponse.json({
-                success: false,
-                message: "error  occurred while deleting sub category",
-            });
-
-        } catch (error) {
-            console.log("Error while deleteing sub category. Please try again");
-
-            return NextResponse.json({
-                success: false,
-                message: "Error while deleteing sub category. Please try again",
-            });
-        }
-
+    const deleted = await SubCategory.findByIdAndDelete(id);
+    if (!deleted) {
+      return NextResponse.json(
+        { success: false, message: 'Subcategory not found.' },
+        { status: 404 }
+      );
     }
 
-    else {
-        return NextResponse.json({
-            success: false,
-            message: "Not Authorized",
-        });
-    }
-
-
+    await invalidateCatalogCache();
+    return NextResponse.json({
+      success: true,
+      message: 'Subcategory deleted successfully.',
+    });
+  } catch (error) {
+    console.error('Delete subcategory error:', error.message);
+    return NextResponse.json(
+      { success: false, message: 'Error while deleting subcategory.' },
+      { status: 500 }
+    );
+  }
 }

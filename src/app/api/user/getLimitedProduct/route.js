@@ -1,36 +1,23 @@
-import connectToDb from '@/database/index';
 import { NextResponse } from 'next/server';
-import ProductModel from '@/models/product'
+import { getHomeCatalogData } from '@/lib/catalog';
 
+export const dynamic = 'force-dynamic';
 
-export const dynamic = "force-dynamic";
-
-
-export async function GET(req) {
-    await connectToDb();
-
-    try {
-        const Product = await ProductModel.find({}).limit(10)
-        if (Product) {
-            return NextResponse.json({
-                Product,
-                success: true,
-                message: "Product fetched successfully",
-            });
-        }
-        return NextResponse.json({
-            success: false,
-            message: "Error while getting  Product. Please try again",
-        });
-
-    } catch (error) {
-        console.log("Error while getting Product. Please try again");
-
-        return NextResponse.json({
-            success: false,
-            message: "Error while getting Product. Please try again",
-        });
-    }
-
-
+export async function GET() {
+  try {
+    const result = await getHomeCatalogData();
+    return NextResponse.json(
+      {
+        Product: result.data.featuredProducts,
+        success: true,
+        message: 'Products fetched successfully.',
+      },
+      { headers: { 'X-Cache': result.cacheStatus } }
+    );
+  } catch {
+    return NextResponse.json(
+      { success: false, message: 'Error while getting products.' },
+      { status: 500 }
+    );
+  }
 }

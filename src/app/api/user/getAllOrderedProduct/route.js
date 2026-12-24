@@ -1,47 +1,41 @@
-import connectToDb from '@/database/index';
+import connectToDb, { isDbConfigured } from '@/database/index';
+import { requireAuth } from '@/middleware/AuthUser';
+import ProductOrder from '@/models/productOrder';
 import { NextResponse } from 'next/server';
-import orderModel from '@/models/productOrder';
 
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic';
 
-export async function POST(req) {
-    try {
-        // Ensure the incoming request is a POST request
-        if (req.method !== 'POST') {
-            return NextResponse.json({
-                success: false,
-                message: "Invalid request method. Expected POST.",
-            });
-        }
+export async function POST() {
+  const { user, errorResponse } = await requireAuth();
+  if (errorResponse) return errorResponse;
 
-        // Assuming that req.body is the correct property to get the JSON payload
-        const  uid  = await  req.json();
-
-        if (!uid) {
-            return NextResponse.json({
-                success: false,
-                message: "Missing 'uid' parameter in the request body.",
-            });
-        }
-
-        await connectToDb();
-
-        const orders = await orderModel
-            .find({ buyer: uid })
-            .populate("products")
-            .populate("buyer", "name")
-
-        return NextResponse.json({
-            success: true,
-            message: "All orders fetched successfully",
-            orders,
-        });
-    } catch (error) {
-        console.error("Error while fetching order:", error);
-
-        return NextResponse.json({
-            success: false,
-            message: "Error while fetching orders.",
-        });
+  try {
+    if (!isDbConfigured()) {
+      return NextResponse.json({
+        success: true,
+        orders: [],
+        message: 'No persisted orders yet.',
+      });
     }
+
+    await connectToDb();
+
+    const orders = await ProductOrder.find({ buyer: user.id })
+      .populate('products')
+      .populate('buyer', 'name email')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return NextResponse.json({
+      success: true,
+      message: 'Orders fetched successfully.',
+      orders,
+    });
+  } catch (error) {
+    console.error('Error while fetching orders:', error.message);
+    return NextResponse.json(
+      { success: false, message: 'Error while fetching orders.' },
+      { status: 500 }
+    );
+  }
 }

@@ -1,188 +1,118 @@
+import Link from 'next/link';
+import { FiMail, FiMapPin, FiPhone } from 'react-icons/fi';
 
-import Link from "next/link"
-
-export default function Component() {
+export default function Footer() {
   return (
-    <>
-      <footer className="bg-gray-800 text-white py-12  md:py-16 px-6 md:px-8 lg:px-12 space-y-12 md:space-y-16">
-        <div className="grid gap-8 md:gap-12  grid-cols-4 sm:grid-cols-2 xs:grid-cols-1">
-          <div className="space-y-6">
-            <h2 className="text-lg md:text-xl font-bold">About Us</h2>
-            <p className="text-sm md:text-base">
-              Discover the perfect electronic companion at Electromart's curated collection. From sleek gadgets to smart appliances, our handpicked range ensures you find the ideal tech solution for every need. Explore now!
+    <footer className="bg-ink text-slate-300 mt-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
+          {/* Brand */}
+          <div className="space-y-4">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 font-display font-bold text-lg tracking-tight text-white"
+            >
+              <span className="w-7 h-7 rounded-lg bg-white text-ink flex items-center justify-center text-xs font-extrabold tracking-tighter">
+                EM
+              </span>
+              <span>ElectroMart</span>
+            </Link>
+            <p className="text-sm leading-relaxed text-slate-400">
+              Precision-engineered electronics curated for creators, engineers, and everyday
+              listeners. Genuine hardware with official warranty and express shipping.
             </p>
           </div>
-          <div className="space-y-6">
-            <h2 className="text-lg md:text-xl font-bold">Contact Us</h2>
-            <p className="text-sm md:text-base">
-              Phone: +91 8447348741
-              <br />
-              Email: info@elctromart.com
-              <br />
-              Address: 123 Ecommerce St., Shopping City, 12345
-            </p>
-          </div>
-          <div className="space-y-6">
-            <h2 className="text-lg md:text-xl font-bold">Customer Service</h2>
-            <ul className="space-y-1 text-sm md:text-base">
+
+          {/* Shop */}
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-white mb-4">
+              Shop
+            </h3>
+            <ul className="space-y-2.5 text-sm">
               <li>
-                <Link className="text-white hover:text-gray-300" href="#">
-                  FAQs
+                <Link href="/products/cat_computers" className="hover:text-white transition-colors">
+                  Computers & Displays
                 </Link>
               </li>
               <li>
-                <Link className="text-white hover:text-gray-300" href="#">
-                  Shipping & Returns
+                <Link href="/products/cat_audio" className="hover:text-white transition-colors">
+                  Audio & Speakers
                 </Link>
               </li>
               <li>
-                <Link className="text-white hover:text-gray-300" href="#">
-                  Size Guide
+                <Link href="/products/cat_mobile" className="hover:text-white transition-colors">
+                  Phones & Wearables
+                </Link>
+              </li>
+              <li>
+                <Link href="/products/cat_gaming" className="hover:text-white transition-colors">
+                  Gaming & Creator
+                </Link>
+              </li>
+              <li>
+                <Link href="/products/all" className="hover:text-white transition-colors">
+                  All Products
                 </Link>
               </li>
             </ul>
           </div>
-          <div className="space-y-6">
-            <h2 className="text-lg md:text-xl font-bold">Follow Us</h2>
-            <div className="flex space-x-4">
-              <Link href="#">
-                <FacebookIcon className="w-10 h-10 text-white bg-gray-400 p-2 rounded-full  hover:bg-white hover:text-black duration-200 ease-linear"/>
-              </Link>
-              <Link href="#">
-                <InstagramIcon className="w-10 h-10 p-2 text-white bg-gray-400 rounded-full hover:bg-white hover:text-black duration-200 ease-linear " />
-              </Link>
-              <Link href="#">
-                <TwitterIcon className="w-10 h-10 text-white bg-gray-400 p-2 rounded-full hover:text-black duration-200 ease-linear hover:bg-white" />
-              </Link>
-            </div>
+
+          {/* Account & Support */}
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-white mb-4">
+              Account & Help
+            </h3>
+            <ul className="space-y-2.5 text-sm">
+              <li>
+                <Link href="/profile" className="hover:text-white transition-colors">
+                  Your Orders
+                </Link>
+              </li>
+              <li>
+                <Link href="/cart" className="hover:text-white transition-colors">
+                  Shopping Cart
+                </Link>
+              </li>
+              <li>
+                <Link href="/login" className="hover:text-white transition-colors">
+                  Sign In / Register
+                </Link>
+              </li>
+              <li>
+                <Link href="/products/all" className="hover:text-white transition-colors">
+                  Shipping & 2-Year Warranty
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Contact */}
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-white mb-4">
+              Contact
+            </h3>
+            <ul className="space-y-3 text-sm text-slate-400">
+              <li className="flex items-center gap-2.5">
+                <FiMail className="w-4 h-4 text-slate-500 shrink-0" />
+                <span>support@electromart.in</span>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <FiPhone className="w-4 h-4 text-slate-500 shrink-0" />
+                <span>+91 84473 48741</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <FiMapPin className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+                <span>Indiranagar, Bengaluru, India</span>
+              </li>
+            </ul>
           </div>
         </div>
 
-      </footer>
-    </>
-  )
-}
-
-function CreditCardIcon(props) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect width="20" height="14" x="2" y="5" rx="2" />
-      <line x1="2" x2="22" y1="10" y2="10" />
-    </svg>
-  )
-}
-
-
-function DollarSignIcon(props) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="12" x2="12" y1="2" y2="22" />
-      <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-    </svg>
-  )
-}
-
-
-function FacebookIcon(props) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
-    </svg>
-  )
-}
-
-
-function FlagIcon(props) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-      <line x1="4" x2="4" y1="22" y2="15" />
-    </svg>
-  )
-}
-
-
-function InstagramIcon(props) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-    </svg>
-  )
-}
-
-
-function TwitterIcon(props) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2z" />
-    </svg>
-  )
+        <div className="mt-12 pt-6 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+          <p>© {new Date().getFullYear()} ElectroMart. All rights reserved.</p>
+          <p>Redis-accelerated catalog · Secure Razorpay checkout</p>
+        </div>
+      </div>
+    </footer>
+  );
 }
