@@ -128,7 +128,7 @@ function filterAndSortSeedProducts({
 }
 
 export async function getNavigationData() {
-  return withCache('nav:v2:all', TTL.NAVIGATION, async () => {
+  return withCache('nav:v3:all', TTL.NAVIGATION, async () => {
     const dbReady = await tryConnect();
     if (dbReady) {
       try {
@@ -176,7 +176,7 @@ export async function getNavigationData() {
 }
 
 export async function getHomeCatalogData() {
-  return withCache('home:v2:payload', TTL.HOME, async () => {
+  return withCache('home:v3:payload', TTL.HOME, async () => {
     const dbReady = await tryConnect();
     if (dbReady) {
       try {
@@ -220,7 +220,7 @@ export async function queryProducts(options = {}) {
     limit = 40,
   } = options;
 
-  const cacheKey = `products:v2:${JSON.stringify({
+  const cacheKey = `products:v3:${JSON.stringify({
     subCategoryId,
     keyword: keyword.trim().toLowerCase(),
     minPrice: minPrice ?? null,
@@ -340,7 +340,7 @@ export async function queryProducts(options = {}) {
 export async function getProductDetail(productId) {
   if (!productId) return null;
 
-  return withCache(`product:v2:${productId}`, TTL.PRODUCT_DETAIL, async () => {
+  return withCache(`product:v3:${productId}`, TTL.PRODUCT_DETAIL, async () => {
     const dbReady = await tryConnect();
     if (dbReady && isValidObjectId(productId)) {
       try {
