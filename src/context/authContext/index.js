@@ -1,36 +1,65 @@
 'use client';
-// AuthProvider.js
-import { token } from '@/services/auth/token';
-import React, { createContext, useContext, useEffect, useState } from 'react';
 
-const AuthContext = createContext();
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import axios from 'axios';
 
-const AuthProvider = ({ children }) => {
-  const [auth, setAuth] = useState({
+const AuthContext = createContext(null);
+
+export const AuthProvider = ({ children }) => {
+  const [auth, setAuthState] = useState({
     user: null,
     token: '',
+    loading: true,
   });
 
-  useEffect(() => {
-    const fetchData = async () => {
-      const data = localStorage.getItem('auth');
-      if (data) {
-        const parsedData = JSON.parse(data);
-        const userToken = await token();
-        if (userToken.data.success) {
-          setAuth({
-            user: parsedData.user,
-            token: parsedData.token,
-          });
+  const setAuth = useCallback((nextValue) => {
+    if (!nextValue) {
+      setAuthState({ user: null, token: '', loading: false });
+      try {
+        localStorage.removeItem('auth');
+      } catch {}
+      return;
+    }
+    setAuthState((prev) => {
+      const updated = {
+        user: nextValue.user ?? null,
+        token: nextValue.token ?? prev.token ?? '',
+        loading: false,
+      };
+      try {
+        if (updated.user) {
+          localStorage.setItem('auth', JSON.stringify({ user: updated.user }));
         } else {
-          console.log('Token retrieval failed or no token value.');
+          localStorage.removeItem('auth');
         }
-      }
-    };
-
-    fetchData();
+      } catch {}
+      return updated;
+    });
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    const hydrate = async () => {
+      try {
+        const { data } = await axios.get('/api/auth/token');
+        if (!active) return;
+        if (data?.success && data?.user) {
+          setAuthState({ user: data.user, token: '', loading: false });
+          localStorage.setItem('auth', JSON.stringify({ user: data.user }));
+        } else {
+          localStorage.removeItem('auth');
+          setAuthState({ user: null, token: '', loading: false });
+        }
+      } catch {
+        if (!active) return;
+        setAuthState({ user: null, token: '', loading: false });
+      }
+    };
+    hydrate();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <AuthContext.Provider value={[auth, setAuth]}>
@@ -39,6 +68,4 @@ const AuthProvider = ({ children }) => {
   );
 };
 
-const useAuth = () => useContext(AuthContext);
-
-export { useAuth, AuthProvider };
+export const useAuth = () => useContext(AuthContext);

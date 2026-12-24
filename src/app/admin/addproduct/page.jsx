@@ -1,337 +1,354 @@
 'use client';
-import { Button } from '@nextui-org/react';
-import { initializeApp } from 'firebase/app';
-import { getStorage, ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
+
 import React, { useEffect, useState } from 'react';
-import { Autocomplete, AutocompleteItem } from "@nextui-org/react";
-import {  fetchCategory } from '@/services/category';
-import { firebaseConfig } from '@/firebase';
-import { CircularProgress } from "@nextui-org/react";
+import Link from 'next/link';
+import toast from 'react-hot-toast';
+import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
+import { FiUploadCloud } from 'react-icons/fi';
+import { getFirebaseStorage } from '@/firebase';
+import { fetchCategory } from '@/services/category';
 import { addProduct } from '@/services/product';
 
-const Page = () => {
-  const inputStyle = `
-  w-full
-  p-5
-  mb-4 
-  rounded-md
-  border-1
-  border-black
-  outline-none
-  bg-white
-  `;
-  const [productName, setProductName] = useState('');
-  const [description, setDescription] = useState('');
-  const [price, setPrice] = useState('');
-  const [discountedPrice, setDiscountedPrice] = useState('');
-  const [category, setCategory] = useState('');
-  const [quantity, setQuantity] = useState('');
-  const [onSale, setOnSale] = useState('no');
-  const [colors, setColors] = useState('');
-  const [photos, setPhotos] = useState([]);
+const INITIAL_FORM = {
+  productName: '',
+  brand: 'ElectroLab',
+  description: '',
+  price: '',
+  discountedPrice: '',
+  quantity: '10',
+  onSale: 'yes',
+  colors: 'Obsidian, Silver',
+  category: '',
+  photoUrls: '',
+};
 
+export default function AddProductPage() {
+  const [form, setForm] = useState(INITIAL_FORM);
+  const [categories, setCategories] = useState([]);
+  const [subCategories, setSubCategories] = useState([]);
+  const [parentId, setParentId] = useState('');
+  const [uploadedPhotos, setUploadedPhotos] = useState([]);
   const [uploadProgress, setUploadProgress] = useState(0);
-
-  const [allCategory, setAllCategory] = useState([]);
-  const [allSubCategory, setAllSubCategory] = useState([]);
-
-  const [parentCategory, setParentCategory] = useState('')
-
-  const getAllCategories = async () => {
-    try {
-      const { data } = await fetchCategory({ type: 'category',limit:'0' });
-      if (data.success) {
-        setAllCategory(data.AllCategory);
-      } else {
-        console.log(data.message);
-      }
-    } catch (error) {
-      console.error('Error getting categories:', error);
-    }
-  };
-
-  const getAllSubCategories = async () => {
-    try {
-      const { data } = await fetchCategory({type:'subCategory',parentCategory,limit:'0'});
-      if (data.success) {
-        setAllSubCategory(data.AllCategory);
-      } else {
-        console.log(data.message);
-      }
-    } catch (error) {
-      console.error('Error getting categories:', error);
-    }
-  };
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    getAllCategories()
+    const loadCats = async () => {
+      try {
+        const { data } = await fetchCategory({ type: 'category', limit: '0' });
+        if (data?.success) setCategories(data.AllCategory || []);
+      } catch {}
+    };
+    loadCats();
   }, []);
 
   useEffect(() => {
-    getAllSubCategories()
-  }, [parentCategory]);
-
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    try {
-      const { data } = await addProduct({
-        productName,
-        description,
-        price,
-        discountedPrice,
-        colors,
-        onSale,
-        quantity,
-        category,
-        photos,
-      })
-      if (data.success) {
-        alert(data.message);
-        setProductName('')
-        setDescription('')
-        setPrice('')
-        setDiscountedPrice('')
-        setColors('')
-        setOnSale('')
-        setQuantity('')
-        setCategory('')
-        setPhotos('')
-      }
-      else {
-        alert(data.message);
-        setProductName('')
-        setDescription('')
-        setPrice('')
-        setDiscountedPrice('')
-        setColors('')
-        setOnSale('')
-        setQuantity('')
-        setCategory('')
-        setPhotos('')
-      }
-    } catch (error) {
-      console.log(error)
+    if (!parentId) {
+      setSubCategories([]);
+      return;
     }
-  };
+    const loadSubs = async () => {
+      try {
+        const { data } = await fetchCategory({
+          type: 'subCategory',
+          parentCategory: parentId,
+          limit: '0',
+        });
+        if (data?.success) setSubCategories(data.AllCategory || []);
+      } catch {}
+    };
+    loadSubs();
+  }, [parentId]);
 
-  const app = initializeApp(firebaseConfig);
-  const storage = getStorage(app, 'gs://electromart-c0c39.appspot.com');
+  const handleUpload = async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
 
-  const createUniqueFileName = (getFile) => {
-    const timeStamp = Date.now();
-    const randomString = Math.random().toString(36).substring(2, 12);
-
-    return `${getFile.name}-${timeStamp}-${randomString}`;
-  };
-
-  const helperForUploadingImageToFirebase = async (file) => {
     try {
-      const startTime = new Date().getTime();
-
-      const getFileName = createUniqueFileName(file);
-      const storageReference = ref(storage, `ecommerce/${getFileName}`);
-      const uploadImg = uploadBytesResumable(storageReference, file);
-
-      return new Promise((resolve, reject) => {
-        uploadImg.on(
-          'state_changed',
-          (snapshot) => {
-            const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-            setUploadProgress(progress);
-          },
-          (error) => {
-            console.error(error);
-            reject(error);
-          },
-          () => {
-
-            const endTime = new Date().getTime();
-            const uploadTime = (endTime - startTime) / 1000;
-            console.log(`Image uploaded in ${uploadTime} seconds`);
-
-            setUploadProgress(0); // Reset progress after successful upload
-
-
-            getDownloadURL(uploadImg.snapshot.ref)
-              .then((downloadURL) => resolve(downloadURL))
-              .catch((error) => {
-                console.error(error);
-                reject(error);
-              });
-          }
-        );
-      });
-    } catch (error) {
-      console.error(error);
-      throw error;
-    }
-  };
-
-  const handleImage = async (e) => {
-    try {
-      const selectedImages = Array.from(e.target.files);
-      const extractImageUrls = await Promise.all(
-        selectedImages.map((image) => helperForUploadingImageToFirebase(image))
+      const storage = getFirebaseStorage();
+      const urls = await Promise.all(
+        files.map(
+          (file) =>
+            new Promise((resolve, reject) => {
+              const filename = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}-${file.name}`;
+              const storageRef = ref(storage, `ecommerce/${filename}`);
+              const task = uploadBytesResumable(storageRef, file);
+              task.on(
+                'state_changed',
+                (snap) => {
+                  setUploadProgress(
+                    Math.round((snap.bytesTransferred / snap.totalBytes) * 100)
+                  );
+                },
+                reject,
+                async () => {
+                  resolve(await getDownloadURL(task.snapshot.ref));
+                }
+              );
+            })
+        )
       );
-      setPhotos(extractImageUrls);
-    } catch (error) {
-      console.error('Error handling images:', error);
+      setUploadedPhotos((prev) => [...prev, ...urls]);
+      setUploadProgress(0);
+      toast.success(`${urls.length} image(s) uploaded`);
+    } catch {
+      setUploadProgress(0);
+      toast.error('Upload failed. You can also enter image URLs directly.');
     }
   };
 
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!form.productName || !form.description || !form.price || !form.category) {
+      toast.error('Please fill all required fields and select a category.');
+      return;
+    }
 
+    const manualUrls = form.photoUrls
+      .split(',')
+      .map((u) => u.trim())
+      .filter(Boolean);
+    const photos = [...uploadedPhotos, ...manualUrls];
+
+    try {
+      setSubmitting(true);
+      const { data } = await addProduct({
+        productName: form.productName,
+        brand: form.brand,
+        description: form.description,
+        price: Number(form.price),
+        discountedPrice: Number(form.discountedPrice || form.price),
+        quantity: Number(form.quantity || 0),
+        onSale: form.onSale === 'yes',
+        colors: form.colors,
+        category: form.category,
+        photos: photos.length ? photos : ['/image/laptop-silver.jpg'],
+      });
+
+      if (data?.success) {
+        toast.success(data.message || 'Product added!');
+        setForm(INITIAL_FORM);
+        setUploadedPhotos([]);
+        setParentId('');
+      } else {
+        toast.error(data?.message || 'Could not add product.');
+      }
+    } catch (error) {
+      toast.error(error?.response?.data?.message || 'Admin authorization required.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const inputClass =
+    'w-full h-11 px-3.5 rounded-xl bg-surface-muted border border-slate-200 focus:border-accent focus:bg-white outline-none text-sm text-ink';
 
   return (
-    <div className='pt-[8rem] pb-[3rem] w-full h-full text-center '>
-      ADD PRODUCT
-      <div className=" flex items-center justify-center h-full w-full mt-3">
-        <form
-          onSubmit={handleSubmit}
-          className=' flex flex-col items-center justify-evenly w-[50%] '>
-          <div className=" relative w-full">
-            <label className=' absolute top-[-14%] bg-[#F5F6FA]'>Product name</label>
+    <main className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+      <Link href="/adminprofile" className="text-xs font-semibold text-accent hover:underline">
+        ← Back to Admin Console
+      </Link>
+      <h1 className="font-display text-3xl font-bold tracking-tight text-ink mt-2 mb-6">
+        Add New Product
+      </h1>
+
+      <form
+        onSubmit={handleSubmit}
+        className="bg-white border border-slate-200/80 rounded-3xl p-6 sm:p-8 shadow-soft space-y-5"
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+              Product Name *
+            </label>
             <input
-              className={inputStyle}
               type="text"
-              value={productName}
-              onChange={(e) => setProductName(e.target.value)}
-              placeholder='Enter product name'
+              required
+              value={form.productName}
+              onChange={(e) => setForm({ ...form, productName: e.target.value })}
+              placeholder="AeroBook Pro 14"
+              className={inputClass}
             />
           </div>
-
-          <div className=" relative w-full mt-2">
-            <label className=' absolute top-[-14%] bg-[#F5F6FA]'>Description</label>
-            <textarea
-              className={inputStyle}
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder='Enter description'
-            />
-          </div>
-          <div className="relative w-full mt-2 mb-4">
-            <div className="flex w-full flex-wrap gap-4">
-              <Autocomplete label="Select Category" className="">
-                {allCategory.map((item) => (
-                  <AutocompleteItem
-                    onClick={() => {
-                      setCategory(item._id),
-                      setParentCategory(item._id)
-                    }}
-                    key={item?._id}
-                    value={item?.name}
-                  >
-                    {item?.name}
-                  </AutocompleteItem>
-                ))}
-              </Autocomplete>
-            </div>
-          </div>
-
-
-          <div className=" relative w-full mt-2 mb-4">
-            <div className="flex w-full flex-wrap gap-4">
-              <Autocomplete label="Select sub Category" className="">
-                {allSubCategory.map((item) => (
-                  <AutocompleteItem
-                    onClick={() => setCategory(item._id)}
-                    key={item?._id}
-                    value={item?.name}
-                  >
-                    {item?.name}
-                  </AutocompleteItem>
-                ))}
-              </Autocomplete>
-            </div>
-          </div>
-
-
-
-          <div className=" relative w-full mt-2">
-            <label className=' absolute top-[-14%] bg-[#F5F6FA]'>Enter Product color</label>
+          <div>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+              Brand
+            </label>
             <input
-              className={inputStyle}
               type="text"
-              placeholder="Colors (comma-separated)"
-              value={colors}
-              onChange={(e) => setColors(e.target.value)}
+              value={form.brand}
+              onChange={(e) => setForm({ ...form, brand: e.target.value })}
+              placeholder="ElectroLab"
+              className={inputClass}
             />
           </div>
+        </div>
 
-          <div className=" relative w-full mt-2">
-            <label className=' absolute top-[-14%] bg-[#F5F6FA]'>on Sale</label>
+        <div>
+          <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+            Description *
+          </label>
+          <textarea
+            rows={4}
+            required
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+            placeholder="Describe key features, build quality, and highlights..."
+            className="w-full p-3.5 rounded-xl bg-surface-muted border border-slate-200 focus:border-accent focus:bg-white outline-none text-sm text-ink resize-none"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+              Department *
+            </label>
             <select
-              className={inputStyle}
-              name="onSale"
-              defaultValue="no"
+              value={parentId}
               onChange={(e) => {
-                setOnSale(e.target.value);
+                setParentId(e.target.value);
+                setForm({ ...form, category: e.target.value });
               }}
-              placeholder='on sale'
+              className={inputClass}
             >
-              <option value="yes">Yes</option>
-              <option value="no">No</option>
+              <option value="">Select department</option>
+              {categories.map((cat) => (
+                <option key={cat._id} value={cat._id}>
+                  {cat.name}
+                </option>
+              ))}
             </select>
           </div>
+          <div>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+              Subcategory
+            </label>
+            <select
+              value={form.category}
+              onChange={(e) => setForm({ ...form, category: e.target.value })}
+              className={inputClass}
+              disabled={subCategories.length === 0}
+            >
+              <option value={parentId}>
+                {subCategories.length ? 'Select subcategory' : 'Choose department first'}
+              </option>
+              {subCategories.map((sub) => (
+                <option key={sub._id} value={sub._id}>
+                  {sub.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
 
-          <div className=" relative w-full mt-2">
-            <label className=' absolute top-[-14%] bg-[#F5F6FA]'>Enter Product price</label>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+              MRP Price (₹) *
+            </label>
             <input
-              className={inputStyle}
-              type="text"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              placeholder='Enter product price'
+              type="number"
+              min="0"
+              required
+              value={form.price}
+              onChange={(e) => setForm({ ...form, price: e.target.value })}
+              placeholder="89990"
+              className={inputClass}
             />
           </div>
-
-          <div className=" relative w-full mt-2">
-            <label className=' absolute top-[-14%] bg-[#F5F6FA]'>Discounted price</label>
+          <div>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+              Sale Price (₹)
+            </label>
             <input
-              className={inputStyle}
-              type="text"
-              value={discountedPrice}
-              onChange={(e) => setDiscountedPrice(e.target.value)}
-              placeholder='Enter discounted price'
+              type="number"
+              min="0"
+              value={form.discountedPrice}
+              onChange={(e) => setForm({ ...form, discountedPrice: e.target.value })}
+              placeholder="79990"
+              className={inputClass}
             />
           </div>
-
-          <div className=" relative w-full mt-2">
-            <label className=' absolute top-[-14%] bg-[#F5F6FA]'>Quantity</label>
+          <div>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+              Stock Quantity
+            </label>
             <input
-              className={inputStyle}
-              type="text"
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-              placeholder='Enter quantity'
+              type="number"
+              min="0"
+              value={form.quantity}
+              onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+              className={inputClass}
             />
           </div>
+        </div>
 
-          <div className=" relative w-full mt-2 flex">
-            <label className=' absolute top-[-14%] bg-[#F5F6FA]'>Image</label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+              Finishes / Colors (comma-separated)
+            </label>
             <input
-              className={inputStyle}
-              id='photos'
+              type="text"
+              value={form.colors}
+              onChange={(e) => setForm({ ...form, colors: e.target.value })}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+              On Sale
+            </label>
+            <select
+              value={form.onSale}
+              onChange={(e) => setForm({ ...form, onSale: e.target.value })}
+              className={inputClass}
+            >
+              <option value="yes">Yes — show deal badge</option>
+              <option value="no">No — regular price</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <label className="block text-xs font-semibold text-ink-secondary">
+            Product Photos (paste URLs or upload)
+          </label>
+          <input
+            type="text"
+            value={form.photoUrls}
+            onChange={(e) => setForm({ ...form, photoUrls: e.target.value })}
+            placeholder="/image/laptop-silver.jpg, /image/hero-laptop.jpg"
+            className={inputClass}
+          />
+          <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-ink cursor-pointer">
+            <FiUploadCloud className="w-4 h-4" />
+            Upload Images
+            <input
               type="file"
-              accept="image/*" // Allow only image files
+              accept="image/*"
               multiple
-              onInput={handleImage}
+              onChange={handleUpload}
+              className="hidden"
             />
-            {uploadProgress > 0 && (
-              <CircularProgress
-                aria-label="Loading..."
-                size="lg"
-                value={uploadProgress}
-                color="warning"
-                showValueLabel={true}
-              />
-            )}
-          </div>
-          <Button onClick={handleSubmit} className='w-full p-4 shadow-md'>Add Product</Button>
-        </form>
-      </div>
-    </div>
-  );
-};
+          </label>
+          {uploadProgress > 0 && (
+            <p className="text-xs text-accent">Uploading {uploadProgress}%...</p>
+          )}
+          {uploadedPhotos.length > 0 && (
+            <p className="text-xs text-emerald-700">
+              {uploadedPhotos.length} uploaded image(s) attached.
+            </p>
+          )}
+        </div>
 
-export default Page;
+        <button
+          type="submit"
+          disabled={submitting}
+          className="w-full h-12 rounded-xl bg-ink text-white text-sm font-semibold hover:bg-slate-800 disabled:bg-slate-300 transition-colors"
+        >
+          {submitting ? 'Publishing...' : 'Publish Product'}
+        </button>
+      </form>
+    </main>
+  );
+}

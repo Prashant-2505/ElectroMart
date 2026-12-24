@@ -1,23 +1,19 @@
-import axios from "axios"
+import axios from 'axios';
 
-export const getAllUser = async () => {
+export const getAllUser = async () => axios.get('/api/admin/allUser');
 
-    try {
-        const res = await axios.get('/api/admin/allUser')
-        return res
-    } catch (error) {
-        console.error("Error:", error);
-        throw error;
-    }
-}
+export const deleteUser = async (id) =>
+  axios.delete(`/api/admin/deleteUser?id=${encodeURIComponent(id)}`);
 
-export const getAllUserOrder = async () => {
+export const getAllUserOrder = async () => axios.get('/api/admin/allOrder');
 
-    try {
-        const res = await axios.get('/api/admin/allOrder')
-        return res
-    } catch (error) {
-        console.error("Error:", error);
-        throw error;
-    }
-}
+export const updateOrderStatus = async (orderId, status) =>
+  axios.patch(
+    '/api/admin/order/updateStatus',
+    { orderId, status },
+    { headers: { 'Content-Type': 'application/json' } }
+  );
+
+export const getCacheStatus = async () => axios.get('/api/cache/status');
+
+export const flushCache = async () => axios.post('/api/cache/status');

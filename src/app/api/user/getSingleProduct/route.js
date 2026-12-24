@@ -1,38 +1,30 @@
-import connectToDb from '@/database/index';
 import { NextResponse } from 'next/server';
-import ProductModel from '@/models/product'
+import { getProductDetail } from '@/lib/catalog';
 
-
-export const dynamic = "force-dynamic";
-
+export const dynamic = 'force-dynamic';
 
 export async function POST(req) {
-    await connectToDb();
-
-    const productId = await req.json()
-    console.log(productId)
-    try {
-        const Product = await ProductModel.findById(productId)
-        if (Product) {
-            return NextResponse.json({
-                Product,
-                success: true,
-                message: "Product fetched successfully",
-            });
-        }
-        return NextResponse.json({
-            success: false,
-            message: "Error while getting  Product. Please try again",
-        });
-
-    } catch (error) {
-        console.log("Error while getting Product. Please try again");
-
-        return NextResponse.json({
-            success: false,
-            message: "Error while getting Product. Please try again",
-        });
+  try {
+    const productId = await req.json();
+    const result = await getProductDetail(productId);
+    if (!result?.data?.product) {
+      return NextResponse.json(
+        { success: false, message: 'Product not found.' },
+        { status: 404 }
+      );
     }
-
-
+    return NextResponse.json(
+      {
+        Product: result.data.product,
+        success: true,
+        message: 'Product fetched successfully.',
+      },
+      { headers: { 'X-Cache': result.cacheStatus } }
+    );
+  } catch {
+    return NextResponse.json(
+      { success: false, message: 'Error while getting product.' },
+      { status: 500 }
+    );
+  }
 }

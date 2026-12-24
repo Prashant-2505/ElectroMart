@@ -1,44 +1,27 @@
-import connectToDb from '@/database/index';
 import { NextResponse } from 'next/server';
-import ProductModel from '@/models/product';
+import { queryProducts } from '@/lib/catalog';
 
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic';
 
 export async function POST(req) {
-    try {
-        // Ensure that the database connection is established before proceeding
-        await connectToDb();
-
-        const keyword = await req.json();
-
-        const Product = await ProductModel
-            .find({
-                $or: [
-                    { productName: { $regex: keyword, $options: 'i' } },
-                    { description: { $regex: keyword, $options: 'i' } },
-                ],
-            })
-            .select("-photo");
-
-       
-        if (Product.length > 0) {
-            return NextResponse.json({
-                Product,
-                success: true,
-                message: "Product fetched successfully",
-            });
-        }
-
-        return NextResponse.json({
-            success: false,
-            message: "No products found for the given keyword",
-        });
-    } catch (error) {
-        console.error("Error while getting Product:", error.message);
-
-        return NextResponse.json({
-            success: false,
-            message: "Error while getting Product. Please try again",
-        });
-    }
+  try {
+    const keyword = await req.json();
+    const result = await queryProducts({ keyword: String(keyword || '') });
+    return NextResponse.json(
+      {
+        Product: result.data.products,
+        success: true,
+        message: result.data.products.length
+          ? 'Products fetched successfully.'
+          : 'No products found.',
+      },
+      { headers: { 'X-Cache': result.cacheStatus } }
+    );
+  } catch (error) {
+    console.error('Search error:', error.message);
+    return NextResponse.json(
+      { success: false, message: 'Error while searching products.' },
+      { status: 500 }
+    );
+  }
 }

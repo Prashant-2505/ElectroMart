@@ -1,40 +1,33 @@
-import connectToDb from '@/database/index';
 import { NextResponse } from 'next/server';
-import subCategoryModel from '@/models/subCategory'
+import { getNavigationData } from '@/lib/catalog';
 
-
-export const dynamic = "force-dynamic";
-
+export const dynamic = 'force-dynamic';
 
 export async function POST(req) {
-    await connectToDb();
-
-    // middleware to check user logged in or is a admin
+  try {
     const id = await req.json();
-
-
-        try {
-
-            const subCategory = await subCategoryModel.findById(id);
-            if (subCategory) {
-                return NextResponse.json({
-                    subCategory,
-                    success: true,
-                    message: "Sub Category fetched successfully",
-                });
-            }
-            return NextResponse.json({
-                success: false,
-                message: "Error while getting Sub category. Please try again",
-            });
-
-        } catch (error) {
-            console.log("Error while getting Sub category. Please try again");
-
-            return NextResponse.json({
-                success: false,
-                message: "Error while getting Sub category. Please try again",
-            });
-        }
-
+    const result = await getNavigationData();
+    const found =
+      result.data.subCategories.find((s) => String(s._id) === String(id) || s.slug === id) ||
+      result.data.categories.find((c) => String(c._id) === String(id) || c.slug === id);
+    if (!found) {
+      return NextResponse.json(
+        { success: false, message: 'Category not found.' },
+        { status: 404 }
+      );
     }
+    return NextResponse.json(
+      {
+        subCategory: found,
+        success: true,
+        message: 'Category fetched successfully.',
+      },
+      { headers: { 'X-Cache': result.cacheStatus } }
+    );
+  } catch {
+    return NextResponse.json(
+      { success: false, message: 'Error while getting category.' },
+      { status: 500 }
+    );
+  }
+}

@@ -1,56 +1,33 @@
-import connectToDb from '@/database/index';
 import { NextResponse } from 'next/server';
-import ProductModel from '@/models/product';
+import { queryProducts } from '@/lib/catalog';
 
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic';
 
 export async function POST(req) {
-    try {
-        // Ensure that the database connection is established before proceeding
-        await connectToDb();
+  try {
+    const { newMinValue, newMaxValue, subCategoryId, keyword, sort } =
+      await req.json();
+    const result = await queryProducts({
+      subCategoryId: subCategoryId || 'all',
+      keyword: keyword || '',
+      minPrice: Number.isFinite(Number(newMinValue)) ? Number(newMinValue) : undefined,
+      maxPrice: Number.isFinite(Number(newMaxValue)) ? Number(newMaxValue) : undefined,
+      sort: sort || 'featured',
+    });
 
-        const { newMinValue, newMaxValue, subCategoryId, keyword } = await req.json();
-
-        let Product
-
-        if (!keyword) {
-            Product = await ProductModel
-                .find({
-                    // Assuming 'price' is the field in your ProductModel representing the product price
-                    category: subCategoryId,
-                    price: { $gte: newMinValue, $lte: newMaxValue }
-                })
-        }
-        else {
-            Product = await ProductModel
-                .find({
-                    // Assuming 'price' is the field in your ProductModel representing the product price
-                    $or: [
-                        { productName: { $regex: keyword, $options: 'i' } },
-                        { description: { $regex: keyword, $options: 'i' } },
-                    ],
-                    price: { $gte: newMinValue, $lte: newMaxValue }
-                })
-        }
-
-        if (Product.length > 0) {
-            return NextResponse.json({
-                Product,
-                success: true,
-                message: "Products fetched successfully based on price range",
-            });
-        }
-
-        return NextResponse.json({
-            success: false,
-            message: "No products found for the given price range",
-        });
-    } catch (error) {
-        console.error("Error while getting products:", error.message);
-
-        return NextResponse.json({
-            success: false,
-            message: "Error while getting products. Please try again",
-        });
-    }
+    return NextResponse.json(
+      {
+        Product: result.data.products,
+        success: true,
+        message: 'Products filtered successfully.',
+      },
+      { headers: { 'X-Cache': result.cacheStatus } }
+    );
+  } catch (error) {
+    console.error('Filter error:', error.message);
+    return NextResponse.json(
+      { success: false, message: 'Error while filtering products.' },
+      { status: 500 }
+    );
+  }
 }

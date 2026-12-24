@@ -1,74 +1,99 @@
-import connectToDb from '@/database/index';
+import connectToDb, { isDbConfigured } from '@/database/index';
+import { invalidateCatalogCache } from '@/lib/catalog';
+import { requireAdmin } from '@/middleware/AuthUser';
+import Product from '@/models/product';
 import { NextResponse } from 'next/server';
-import product from '@/models/product'
-import AuthUser from '@/middleware/AuthUser';
 
-
-export const dynamic = "force-dynamic";
-
+export const dynamic = 'force-dynamic';
 
 export async function POST(req) {
+  const { errorResponse } = await requireAdmin();
+  if (errorResponse) return errorResponse;
+
+  try {
+    if (!isDbConfigured()) {
+      return NextResponse.json(
+        { success: false, message: 'Database not configured.' },
+        { status: 503 }
+      );
+    }
+
     await connectToDb();
+    const body = await req.json();
+    const {
+      productName,
+      brand,
+      description,
+      price,
+      discountedPrice,
+      colors,
+      onSale,
+      quantity,
+      category,
+      photos,
+    } = body;
 
-    // middleware to check user logged in or is a admin
-    const isAuthUser = await AuthUser(req)
-    if (isAuthUser.role === 'admin') {
-        const { productName, description, price, discountedPrice, colors, onSale, quantity, category,photos } = await req.json();
-        if (!productName || !description || !price || !discountedPrice || !colors || !onSale || !category ) {
-            return NextResponse.json({
-                success: false,
-                message: "Please fill all required fields",
-            });
-        }
-
-        try {
-
-            const existingProduct = await product.findOne({ productName })
-            if (existingProduct) {
-                return NextResponse.json({
-                    success: false,
-                    message: "product already exists",
-                });
-            }
-           console.log(category)
-            const newProduct = await product.create({
-                productName,
-                description,
-                price,
-                quantity,
-                discountedPrice,
-                colors: colors.split(',').map(color => color.trim()),
-                onSale,
-                category,
-                photos
-            })
-           
-          
-            if (newProduct) {
-                return NextResponse.json({
-                    success: true,
-                    message: "Product added successfully.",
-                    newProduct
-                });
-            }
-
-        } catch (error) {
-            console.log("Error while adding new Product. Please try again", error);
-
-            return NextResponse.json({
-                success: false,
-                message: "Error while adding new Product. Please try again"
-            });
-        }
-
+    if (!productName || !description || price === undefined || !category) {
+      return NextResponse.json(
+        { success: false, message: 'Please fill all required product fields.' },
+        { status: 400 }
+      );
     }
 
-    else {
-        return NextResponse.json({
-            success: false,
-            message: "Not Authorized",
-        });
+    const existingProduct = await Product.findOne({ productName: productName.trim() });
+    if (existingProduct) {
+      return NextResponse.json(
+        { success: false, message: 'A product with this name already exists.' },
+        { status: 409 }
+      );
     }
 
+    const parsedColors = Array.isArray(colors)
+      ? colors
+      : String(colors || 'Black')
+          .split(',')
+          .map((c) => c.trim())
+          .filter(Boolean);
 
+    const parsedPhotos = Array.isArray(photos) && photos.length > 0
+      ? photos.filter(Boolean)
+      : ['/image/laptop-silver.jpg'];
+
+    const onSaleBool = onSale === true || onSale === 'yes' || onSale === 'true';
+    const numericPrice = Number(price);
+    const numericDiscounted =
+      discountedPrice !== undefined && discountedPrice !== ''
+        ? Number(discountedPrice)
+        : numericPrice;
+
+    const newProduct = await Product.create({
+      productName: productName.trim(),
+      brand: String(brand || 'ElectroMart').trim(),
+      description: description.trim(),
+      price: numericPrice,
+      discountedPrice: numericDiscounted,
+      quantity: Math.max(0, Number(quantity) || 0),
+      colors: parsedColors.length ? parsedColors : ['Black'],
+      onSale: onSaleBool,
+      category,
+      photos: parsedPhotos,
+    });
+
+    await invalidateCatalogCache();
+
+    return NextResponse.json(
+      {
+        success: true,
+        message: 'Product added successfully.',
+        newProduct,
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error('Error while adding product:', error.message);
+    return NextResponse.json(
+      { success: false, message: 'Error while adding product.' },
+      { status: 500 }
+    );
+  }
 }

@@ -1,17 +1,12 @@
 'use client';
 
 import React from 'react';
+import AddCategory from '@/components/AddCategory';
 
-import AddCategory from '@/components/AddCategory/index'
-
-const Page = () => {
-
-
+export default function AddCategoryPage() {
   return (
-    <div className='pt-[6rem] min-h-[100vh] bg-gray-600 py-8'>
-      <AddCategory type={'category'}/>
-    </div>
+    <main className="min-h-[80vh]">
+      <AddCategory type="category" />
+    </main>
   );
-};
-
-export default Page;
+}

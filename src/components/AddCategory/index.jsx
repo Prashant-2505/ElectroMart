@@ -1,242 +1,245 @@
 'use client';
-import { addCategory, addSubCategory, deleteCategory, fetchCategory, updatSubCategory } from '@/services/category';
-import { Button } from '@nextui-org/react';
+
 import React, { useEffect, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import toast from 'react-hot-toast';
+import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
+import { FiArrowRight, FiPlus, FiTrash2, FiUploadCloud } from 'react-icons/fi';
+import { getFirebaseStorage } from '@/firebase';
+import {
+  addCategory,
+  addSubCategory,
+  deleteCategory,
+  fetchCategory,
+} from '@/services/category';
 
-import { Table, TableHeader, TableColumn, TableBody, TableRow, TableCell, CircularProgress } from "@nextui-org/react";
-import { CiEdit } from "react-icons/ci";
-import { MdDelete } from "react-icons/md";
-import { useRouter } from 'next/navigation';
+export default function AddCategory({ type = 'category' }) {
+  const params = useParams();
+  const parentCategory = params?.id;
 
-import { useParams } from 'next/navigation'
+  const [categories, setCategories] = useState([]);
+  const [name, setName] = useState('');
+  const [photoUrl, setPhotoUrl] = useState('');
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
 
-import { firebaseConfig } from '@/firebase';
-import { getStorage, ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
-import { initializeApp } from 'firebase/app';
+  const loadCategories = async () => {
+    try {
+      const { data } = await fetchCategory({
+        type,
+        parentCategory,
+        limit: '0',
+      });
+      if (data?.success) {
+        setCategories(data.AllCategory || []);
+      }
+    } catch {
+      toast.error('Failed to load categories.');
+    }
+  };
 
+  useEffect(() => {
+    loadCategories();
+  }, [type, parentCategory]);
 
-const index = ({ type }) => {
-    const [categories, setCategories] = useState([]);
-    const [name, setName] = useState('');
-    const [photos, setPhotos] = useState()
+  const handleImageUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const storage = getFirebaseStorage();
+      const uniqueName = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}-${file.name}`;
+      const storageRef = ref(storage, `ecommerce/${uniqueName}`);
+      const uploadTask = uploadBytesResumable(storageRef, file);
 
-
-
-    const router = useRouter()
-    const param = useParams()
-    const parentCategory = param.id
-
-    console.log(photos)
-
-    const [uploadProgress, setUploadProgress] = useState(0);
-
-
-    const createCategory = async () => {
-        try {
-            const { data } = await (type === 'category' ? addCategory(name) : addSubCategory(name, parentCategory, photos));
-            if (data.success) {
-                setCategories((prevCategories) => [...prevCategories, data.newCategory]);
-                setName('');
-                await getAllCategories();
-                alert(data.message);
-            } else {
-                alert(data.message);
-            }
-        } catch (error) {
-            console.error('Error creating category:', error);
-            alert('Error creating category');
+      uploadTask.on(
+        'state_changed',
+        (snapshot) => {
+          setUploadProgress(
+            Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100)
+          );
+        },
+        () => {
+          setUploadProgress(0);
+          toast.error('Image upload failed. You can also paste an image URL.');
+        },
+        async () => {
+          const url = await getDownloadURL(uploadTask.snapshot.ref);
+          setPhotoUrl(url);
+          setUploadProgress(0);
+          toast.success('Image uploaded');
         }
-    };
+      );
+    } catch {
+      toast.error('Storage upload unavailable.');
+    }
+  };
 
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      toast.error(`Please enter a ${type} name.`);
+      return;
+    }
 
-    const updateCategory = async () => {
-        try {
-            const { data } = await (type === 'category' ? updateCategory(name, photos) : updatSubCategory(name, parentCategory, photos));
-            if (data.success) {
-                setCategories((prevCategories) => [...prevCategories, data.newCategory]);
-                setName('');
-                await getAllCategories();
-                alert(data.message);
-            } else {
-                alert(data.message);
-            }
-        } catch (error) {
-            console.error('Error creating category:', error);
-            alert('Error creating category');
-        }
-    };
+    try {
+      setSubmitting(true);
+      const { data } =
+        type === 'category'
+          ? await addCategory(name.trim())
+          : await addSubCategory(name.trim(), parentCategory, photoUrl || undefined);
 
+      if (data?.success) {
+        toast.success(data.message);
+        setName('');
+        setPhotoUrl('');
+        await loadCategories();
+      } else {
+        toast.error(data?.message || `Could not create ${type}.`);
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Admin authorization required.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
+  const handleDelete = async (id) => {
+    try {
+      const { data } = await deleteCategory(id, type);
+      if (data?.success) {
+        toast.success(data.message);
+        await loadCategories();
+      } else {
+        toast.error(data?.message || 'Could not delete item.');
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Error deleting item.');
+    }
+  };
 
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <div>
+        <Link
+          href={type === 'category' ? '/adminprofile' : '/admin/addcategory'}
+          className="text-xs font-semibold text-accent hover:underline"
+        >
+          ← Back to {type === 'category' ? 'Admin Console' : 'Categories'}
+        </Link>
+        <h1 className="font-display text-3xl font-bold tracking-tight text-ink mt-2">
+          Manage {type === 'category' ? 'Categories' : 'Subcategories'}
+        </h1>
+      </div>
 
-    // sub category pending
-    const removeCategory = async (id) => {
-        try {
-            const { data } = await deleteCategory(id, type);
-            if (data.success) {
-                alert(data.message);
-                getAllCategories()
-                setName('')
-            } else {
-            }
-        } catch (error) {
-            console.error('Error deleting category:', error);
-        }
-    };
-
-
-    const getAllCategories = async () => {
-        try {
-            const { data } = await fetchCategory({ type, parentCategory, limit: false });
-            if (data.success) {
-                setCategories(data.AllCategory);
-            } else {
-                console.log(data.message);
-            }
-        } catch (error) {
-            console.error('Error getting categories:', error);
-        }
-    };
-
-    useEffect(() => {
-        getAllCategories();
-    }, []);
-
-
-    const app = initializeApp(firebaseConfig);
-    const storage = getStorage(app, 'gs://electromart-c0c39.appspot.com');
-
-    const createUniqueFileName = (getFile) => {
-        const timeStamp = Date.now();
-        const randomString = Math.random().toString(36).substring(2, 12);
-    
-        return `${getFile.name}-${timeStamp}-${randomString}`;
-    };
-    
-    const helperForUploadingImageToFirebase = (file) => {
-        return new Promise(async (resolve, reject) => {
-            try {
-                const startTime = new Date().getTime();
-                const getFileName = createUniqueFileName(file);
-                const storageReference = ref(storage, `ecommerce/${getFileName}`);
-                const uploadImg = uploadBytesResumable(storageReference, file);
-    
-                uploadImg.on(
-                    'state_changed',
-                    (snapshot) => {
-                        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-                        setUploadProgress(progress);
-                    },
-                    (error) => {
-                        console.error(error);
-                        reject(error);
-                    },
-                    () => {
-                        const endTime = new Date().getTime();
-                        const uploadTime = (endTime - startTime) / 1000;
-                        console.log(`Image uploaded in ${uploadTime} seconds`);
-    
-                        setUploadProgress(0); // Reset progress after successful upload
-    
-                        getDownloadURL(uploadImg.snapshot.ref)
-                            .then((downloadURL) => resolve(downloadURL))
-                            .catch((error) => {
-                                console.error(error);
-                                reject(error);
-                            });
-                    }
-                );
-            } catch (error) {
-                console.error(error);
-                reject(error);
-            }
-        });
-    };
-    
-    const handleImage = async (event) => {
-        try {
-            const extractImageUrl = await helperForUploadingImageToFirebase(event.target.files[0]);
-            if (extractImageUrl !== "") {
-               setPhotos(extractImageUrl)
-            }
-        } catch (error) {
-            console.error(error);
-        }
-    };
-    
-    
-
-
-    return (
-        <div className=' min-h-[100vh] bg-gray-600 py-8'>
-            <div className="flex flex-col justify-center items-center mt-6 gap-5">
-                <input
-                    type="text"
-                    placeholder={`Add new ${type}`}
-                    onChange={(e) => setName(e.target.value)}
-                    className="mt-3 p-5 bg-gray-200 rounded-lg w-[40%] outline-none text-black shadow-xl"
-                    value={name}
-                />
-                <input
-                    id='photos'
-                    type="file"
-                    accept="image/*" // Allow only image files
-                    onInput={handleImage}
-                />
-                <Button
-                    onClick={createCategory}
-                    className='bg-red-300 shadow-md text-white font-semibold w-[20vw]'>
-                    Submit
-                </Button>
-            </div>
-
-            <div className="mt-12 w-[60%] mx-auto">
-                <Table aria-label="Example static collection table">
-                    <TableHeader>
-                        <TableColumn>{type}</TableColumn>
-                        <TableColumn>Image</TableColumn>
-                        <TableColumn>Action</TableColumn>
-                    </TableHeader>
-                    <TableBody>
-                        {categories.map((cat) => (
-                            cat ? (
-                                <TableRow key={cat._id}>
-                                    {type === 'category' ?
-                                        <TableCell className=' cursor-pointer  shadow-md rounded-sm bg-gray-100 hover:bg-gray-200'
-                                            onClick={() => router.push(`/admin/addSubCategory/${cat._id}`)}>
-                                            {cat.name}
-                                        </TableCell>
-                                        :
-                                        <TableCell className=' cursor-pointer  shadow-md rounded-sm bg-gray-100 hover:bg-gray-200'
-                                        >
-                                            {cat.name}
-                                        </TableCell>
-                                    }
-
-                                    <TableCell className=''>
-                                        <img 
-                                        className='h-[10rem] w-[18rem]'
-                                        src={cat.photos} />
-                                    </TableCell>
-
-                                    <TableCell className='flex gap-4'>
-                                        <CiEdit className='text-lg font-semibold cursor-pointer hover:text-blue-500 transition-colors duration-300' />
-                                        <MdDelete
-                                            onClick={() => removeCategory(cat._id)}
-                                            className='font-semibold text-red-600 text-lg cursor-pointer hover:text-red-800 transition-colors duration-300' />
-                                    </TableCell>
-
-                                </TableRow>
-                            ) : null
-                        ))}
-
-                    </TableBody>
-                </Table>
-            </div>
+      {/* Create Form */}
+      <form
+        onSubmit={handleCreate}
+        className="bg-white border border-slate-200/80 rounded-3xl p-6 shadow-soft grid grid-cols-1 md:grid-cols-12 gap-4 items-end"
+      >
+        <div className="md:col-span-5">
+          <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+            {type === 'category' ? 'Category Name' : 'Subcategory Name'}
+          </label>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={`e.g. ${type === 'category' ? 'Audio' : 'Headphones'}`}
+            className="w-full h-11 px-3.5 rounded-xl bg-surface-muted border border-slate-200 focus:border-accent focus:bg-white outline-none text-sm text-ink"
+          />
         </div>
-    );
-};
 
-export default index;
+        <div className="md:col-span-4">
+          <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+            Image URL (or upload)
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={photoUrl}
+              onChange={(e) => setPhotoUrl(e.target.value)}
+              placeholder="/image/laptop-silver.jpg"
+              className="w-full h-11 px-3.5 rounded-xl bg-surface-muted border border-slate-200 focus:border-accent focus:bg-white outline-none text-sm text-ink"
+            />
+            <label className="h-11 w-11 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center cursor-pointer shrink-0">
+              <FiUploadCloud className="w-4 h-4 text-ink-secondary" />
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                className="hidden"
+              />
+            </label>
+          </div>
+          {uploadProgress > 0 && (
+            <p className="text-[11px] text-accent mt-1">Uploading {uploadProgress}%</p>
+          )}
+        </div>
 
+        <div className="md:col-span-3">
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full h-11 rounded-xl bg-ink text-white text-sm font-semibold hover:bg-slate-800 inline-flex items-center justify-center gap-2 transition-colors"
+          >
+            <FiPlus className="w-4 h-4" />
+            {submitting ? 'Saving...' : 'Add'}
+          </button>
+        </div>
+      </form>
 
+      {/* List */}
+      <div className="bg-white border border-slate-200/80 rounded-3xl overflow-hidden shadow-soft divide-y divide-slate-100">
+        {categories.length === 0 ? (
+          <p className="p-10 text-center text-sm text-ink-muted">
+            No {type === 'category' ? 'categories' : 'subcategories'} found yet.
+          </p>
+        ) : (
+          categories.map((cat) => (
+            <div
+              key={cat._id}
+              className="px-5 py-4 flex items-center justify-between gap-4"
+            >
+              <div className="flex items-center gap-4 min-w-0">
+                <div className="relative w-16 h-12 rounded-lg overflow-hidden bg-[#F3F4F6] shrink-0">
+                  <Image
+                    src={cat.photos || '/image/laptop-silver.jpg'}
+                    alt={cat.name}
+                    fill
+                    sizes="64px"
+                    className="object-cover"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-display font-semibold text-sm text-ink truncate">
+                    {cat.name}
+                  </p>
+                  {type === 'category' && (
+                    <Link
+                      href={`/admin/addSubCategory/${cat._id}`}
+                      className="text-xs font-medium text-accent hover:underline inline-flex items-center gap-1 mt-0.5"
+                    >
+                      Manage subcategories
+                      <FiArrowRight className="w-3 h-3" />
+                    </Link>
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                aria-label={`Delete ${cat.name}`}
+                onClick={() => handleDelete(cat._id)}
+                className="p-2 rounded-lg text-ink-muted hover:text-rose-600 hover:bg-rose-50 transition-colors"
+              >
+                <FiTrash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,188 +1,346 @@
-'use client'
+'use client';
 
-import { fetchSingleCategory } from '@/services/category'
-import { getAllProducts, getFilterProduct } from '@/services/product'
-import { useRouter } from 'next/navigation'
-import React, { useEffect, useState } from 'react'
-import ProductCard from '@/components/ProductCard/index'
-import { CircularProgress, Slider } from '@nextui-org/react'
+import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { FiGrid, FiList, FiSliders, FiX } from 'react-icons/fi';
+import ProductCard from '@/components/ProductCard';
+import { formatINR } from '@/lib/format';
 
+const MAX_PRICE_CEILING = 150000;
 
-const Products = ({id  }) => {
-    const subCategoryId = id
+export default function Products({
+  id,
+  initialProducts = [],
+  initialCategory = null,
+  categories = [],
+  subCategories = [],
+}) {
+  const [products, setProducts] = useState(initialProducts);
+  const [loading, setLoading] = useState(false);
+  const [sort, setSort] = useState('featured');
+  const [maxPrice, setMaxPrice] = useState(MAX_PRICE_CEILING);
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [onSaleOnly, setOnSaleOnly] = useState(false);
+  const [cols, setCols] = useState(3);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
-    const [product, setProduct] = useState([])
-    const [subCategory, setSubCategory] = useState({})
+  const isFirstRender = useRef(true);
 
-    const [loading, setLoading] = useState(false)
+  // Sync SSR props on route change
+  useEffect(() => {
+    setProducts(initialProducts);
+    setSort('featured');
+    setMaxPrice(MAX_PRICE_CEILING);
+    setInStockOnly(false);
+    setOnSaleOnly(false);
+    isFirstRender.current = true;
+  }, [id, initialProducts]);
 
-    const [clicked1, setClicked1] = useState(false)
-    const [clicked2, setClicked2] = useState(false)
-
-    const [cols, setCols] = useState(4)
-
-    const [minValue, setMinValue] = useState(0);
-    const [maxValue, setMaxValue] = useState(50000);
-
-
-    // for filtering product api to make it seperate
-    const keyword = null
-
-
-
-    const router = useRouter()
-
-    const getSingleSubCategory = async () => {
-        try {
-            const { data } = await fetchSingleCategory(subCategoryId)
-            if (data.success) {
-                setSubCategory(data.subCategory)
-            }
-            else {
-                alert(`Error fetching category`)
-            }
-        } catch (error) {
-            console.log("Error fetching category")
-        }
+  // Debounced fetch when filters or sort change
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
     }
 
-    const getProducts = async () => {
-        try {
-            setLoading(true)
-            const { data } = await getAllProducts(subCategoryId)
-            if (data.success) {
-                setProduct(data.AllProduct)
-                setLoading(false)
-            }
-            else {
-                alert(`Error fetching product`)
-                setLoading(false)
-            }
-        } catch (error) {
-            console.log("Error fetching product", error)
-            setLoading(false)
+    const timer = setTimeout(async () => {
+      try {
+        setLoading(true);
+        const params = new URLSearchParams({
+          category: id || 'all',
+          sort,
+          min: '0',
+          max: String(maxPrice),
+          inStock: String(inStockOnly),
+          onSale: String(onSaleOnly),
+        });
+        const res = await fetch(`/api/products?${params.toString()}`);
+        const data = await res.json();
+        if (data?.success) {
+          setProducts(data.products || []);
         }
-    }
+      } catch {
+        // Keep current results on transient error
+      } finally {
+        setLoading(false);
+      }
+    }, 200);
 
-    useEffect(() => {
-        getSingleSubCategory()
-        getProducts()
-    }, [subCategoryId])
+    return () => clearTimeout(timer);
+  }, [id, sort, maxPrice, inStockOnly, onSaleOnly]);
 
+  const title =
+    id === 'all' ? 'All Products' : initialCategory?.name || 'Products';
+  const subtitle =
+    id === 'all'
+      ? 'Explore every curated laptop, phone, audio, and creator essential.'
+      : initialCategory?.description ||
+        `Browse our latest ${title.toLowerCase()} engineered for daily performance.`;
 
+  const resetFilters = () => {
+    setSort('featured');
+    setMaxPrice(MAX_PRICE_CEILING);
+    setInStockOnly(false);
+    setOnSaleOnly(false);
+  };
 
-    const handleSliderChange = async (values) => {
-        const [newMinValue, newMaxValue] = values;
-        const { data } = await getFilterProduct(newMinValue, newMaxValue, subCategoryId, keyword);
-        if (data.success === true) {
-            setProduct(data.Product);
-        }
-    };
+  return (
+    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+      {/* Breadcrumb & Header */}
+      <div className="mb-8">
+        <nav aria-label="Breadcrumb" className="text-xs font-medium text-ink-muted mb-3 flex items-center gap-2">
+          <Link href="/" className="hover:text-ink transition-colors">
+            Home
+          </Link>
+          <span>/</span>
+          <Link href="/products/all" className="hover:text-ink transition-colors">
+            Shop
+          </Link>
+          {id !== 'all' && (
+            <>
+              <span>/</span>
+              <span className="text-ink">{title}</span>
+            </>
+          )}
+        </nav>
 
-    useEffect(() => {
-        handleSliderChange([minValue, maxValue]);
-    }, [minValue, maxValue]);
-
-    return (
-        <div className='pt-[6rem] h-full'>
-
-            {loading ?
-                <div className="flex justify-center items-center h-[80vh] ">
-                    <CircularProgress label="Loading..." />
-                </div>
-                :
-                <>
-                    <div className=" border-2 w-full h-[20vh] my-10 p-5 shadow-md bg-blue-100 lg:h-[10vh] ">
-                        <p className=' font-bold text-xl'>{subCategory.name}</p>
-
-                        <p className='font-semibold cursor-pointer'><span
-                            onClick={() => router.push('/')}>Home</span> / <span
-                                onClick={() => router.push(`/products/${subCategoryId}`)}>{subCategory.name}</span></p>
-                    </div>
-
-                    <div className=" w-full h-[50vh] border-2 p-5 flex lg:h-[30vh] sm:flex-col sm:h-auto ">
-
-                        <div className=" h-full w-[60%] flex justify-center items-center flex-col lg:w-[50%] sm:w-full">
-                            <h1 className=' text-5xl text-gray-400 font-semibold sm:text-3xl'>Limited time offer</h1>
-                            <h2
-                                className=' text-4xl text-black font-semibold sm:text-2xl'
-                            >Grab Awesome Deals</h2>
-                        </div>
-                        <div className=" h-full w-[40%] border-2 lg:w-[50%] sm:w-full sm:h-[20vh] sm:mt-5">
-                            <img
-                                className=' w-full h-full object-fit'
-                                src={subCategory.photos} alt="subCategory image" />
-                        </div>
-                    </div>
-
-
-                    <div className="w-full h-full  lg:mt-16 sm:flex-col items-center justify-center">
-                        <div className=' flex justify-between items-center h-[50px] bg-gray-300 p-6'>
-                            <div className="flex gap-8 sm:hidden">
-                                <p onClick={() => setCols(1)}
-                                    className=' font-semibold cursor-pointer '>|</p>
-                                <p onClick={() => setCols(2)}
-                                    className=' font-semibold cursor-pointer '>||</p>
-                                <p onClick={() => setCols(3)}
-                                    className=' font-semibold cursor-pointer '>|||</p>
-                            </div>
-                            <div>sort by</div>
-                        </div>
-
-                        <div className=" flex sm:flex-col">
-                            {/* filters */}
-                            <div className=" w-[23vw] h-full  py-5 sm:flex">
-                                <h1 className=' py-5 px-5'>Filter :</h1>
-
-                                <div className="  sm:flex-col">
-                                    {/* stock filter */}
-
-
-                                    {/* price filter */}
-                                    <div className="mb-3 w-full h-auto border-2 shadow-lg rounded-md sm:w-[80vw]">
-                                        <div className=" bg-gray-300 shadow-md rounded-md p-5 ">
-                                            <p onClick={() => { setClicked2(!clicked2), setClicked1(false) }}>Price range</p>
-                                        </div>
-                                        <div className={` bg-white p-5 ${clicked2 ? '' : 'sm:hidden'}`}>
-                                            <Slider
-                                                label="Price Range"
-                                                step={1000}
-                                                minValue={minValue}
-                                                maxValue={maxValue}
-                                                defaultValue={[0, 50000]}
-                                                formatOptions={{ style: "currency", currency: "INR" }}
-                                                onChange={handleSliderChange}
-                                                className="max-w-full"
-                                            />
-
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* products */}
-                            {product && product.length > 0 ?
-                                <div className={` grid ${cols == 3 ? 'grid-cols-3' : cols === 2 ? 'grid-cols-2' : cols === 1 ? 'grid-cols-1' : 'grid-cols-3'} h-full w-[78vw] gap-4 p-4 sm:grid-cols-2 sm:w-[100%] `}>
-                                    {product.map((i) => (
-                                        <ProductCard
-                                            data={i} />
-                                    ))}
-                                </div>
-                                :
-                                <div className='w-full h-[30vh] flex flex-col justify-center items-center'>
-                                    <h1 className=' font-bold text-5xl '>No Product </h1>
-                                    <h1 className=' font-bold text-5xl '>Come Back Later</h1>
-                                </div>
-                            }
-                        </div>
-
-                    </div>
-
-                </>
-            }
-
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+          <div>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-ink">
+              {title}
+            </h1>
+            <p className="mt-1.5 text-sm sm:text-base text-ink-secondary max-w-2xl">
+              {subtitle}
+            </p>
+          </div>
+          <p className="text-sm font-medium text-ink-muted tabular-nums shrink-0">
+            {products.length} {products.length === 1 ? 'product' : 'products'}
+          </p>
         </div>
-    )
-}
 
-export default Products
+        {/* Category Pills */}
+        <div className="mt-6 flex gap-2 overflow-x-auto hide-scrollbar pb-1">
+          <Link
+            href="/products/all"
+            className={`px-4 py-2 rounded-full text-xs font-semibold shrink-0 transition-colors ${
+              id === 'all'
+                ? 'bg-ink text-white'
+                : 'bg-white border border-slate-200 text-ink-secondary hover:text-ink'
+            }`}
+          >
+            All
+          </Link>
+          {categories.map((cat) => (
+            <Link
+              key={cat._id}
+              href={`/products/${cat._id}`}
+              className={`px-4 py-2 rounded-full text-xs font-semibold shrink-0 transition-colors ${
+                id === cat._id
+                  ? 'bg-ink text-white'
+                  : 'bg-white border border-slate-200 text-ink-secondary hover:text-ink'
+              }`}
+            >
+              {cat.name}
+            </Link>
+          ))}
+          {subCategories.slice(0, 6).map((sub) => (
+            <Link
+              key={sub._id}
+              href={`/products/${sub._id}`}
+              className={`px-4 py-2 rounded-full text-xs font-medium shrink-0 transition-colors ${
+                id === sub._id
+                  ? 'bg-accent text-white'
+                  : 'bg-surface-muted text-ink-secondary hover:text-ink'
+              }`}
+            >
+              {sub.name}
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200/80 rounded-2xl px-4 py-3 mb-6 shadow-soft">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((prev) => !prev)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface-muted text-ink hover:bg-slate-200 transition-colors lg:hidden"
+          >
+            <FiSliders className="w-3.5 h-3.5" />
+            Filters
+          </button>
+
+          <div className="hidden sm:flex items-center gap-1 bg-surface-muted p-1 rounded-xl">
+            <button
+              type="button"
+              aria-label="3 column grid"
+              onClick={() => setCols(3)}
+              className={`p-1.5 rounded-lg transition-colors ${
+                cols === 3 ? 'bg-white text-ink shadow-sm' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              <FiGrid className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              aria-label="2 column grid"
+              onClick={() => setCols(2)}
+              className={`p-1.5 rounded-lg transition-colors ${
+                cols === 2 ? 'bg-white text-ink shadow-sm' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              <FiList className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <label htmlFor="sort-select" className="text-xs font-medium text-ink-muted hidden sm:inline">
+            Sort by
+          </label>
+          <select
+            id="sort-select"
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+            className="h-9 px-3 rounded-xl bg-surface-muted border border-transparent focus:border-accent outline-none text-xs font-semibold text-ink cursor-pointer"
+          >
+            <option value="featured">Featured</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+            <option value="discount">Biggest Savings</option>
+            <option value="rating">Top Rated</option>
+            <option value="newest">Newest Arrivals</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Main Layout */}
+      <div className="flex flex-col lg:flex-row gap-6">
+        {/* Sidebar Filters */}
+        <aside
+          className={`lg:w-64 shrink-0 ${
+            filtersOpen ? 'block' : 'hidden lg:block'
+          }`}
+        >
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-6 lg:sticky lg:top-24 shadow-soft">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-sm font-bold text-ink">Filters</h2>
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="text-xs font-medium text-accent hover:text-accent-hover"
+              >
+                Reset
+              </button>
+            </div>
+
+            {/* Max Price Slider */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-ink">Max price</span>
+                <span className="font-semibold text-accent tabular-nums">
+                  {formatINR(maxPrice)}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={5000}
+                max={MAX_PRICE_CEILING}
+                step={5000}
+                value={maxPrice}
+                onChange={(e) => setMaxPrice(Number(e.target.value))}
+                aria-label="Maximum price filter"
+                className="w-full accent-accent cursor-pointer"
+              />
+              <div className="flex justify-between text-[11px] text-ink-muted tabular-nums">
+                <span>₹5,000</span>
+                <span>₹1,50,000</span>
+              </div>
+            </div>
+
+            {/* Checkboxes */}
+            <div className="space-y-3 pt-2 border-t border-slate-100">
+              <label className="flex items-center gap-2.5 text-sm text-ink-secondary cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={inStockOnly}
+                  onChange={(e) => setInStockOnly(e.target.checked)}
+                  className="w-4 h-4 rounded accent-accent"
+                />
+                In stock only
+              </label>
+              <label className="flex items-center gap-2.5 text-sm text-ink-secondary cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={onSaleOnly}
+                  onChange={(e) => setOnSaleOnly(e.target.checked)}
+                  className="w-4 h-4 rounded accent-accent"
+                />
+                On sale & deals
+              </label>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(false)}
+              className="lg:hidden w-full py-2.5 rounded-xl bg-ink text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+            >
+              <FiX className="w-3.5 h-3.5" />
+              Done
+            </button>
+          </div>
+        </aside>
+
+        {/* Product Grid */}
+        <div className="flex-1 min-w-0">
+          {loading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {[0, 1, 2, 3, 4, 5].map((n) => (
+                <div
+                  key={n}
+                  className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden"
+                >
+                  <div className="skeleton aspect-[4/3]" />
+                  <div className="p-4 space-y-2.5">
+                    <div className="skeleton h-3 w-16 rounded" />
+                    <div className="skeleton h-4 w-3/4 rounded" />
+                    <div className="skeleton h-5 w-1/3 rounded" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : products.length > 0 ? (
+            <div
+              className={`grid gap-5 ${
+                cols === 2
+                  ? 'grid-cols-1 sm:grid-cols-2'
+                  : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+              }`}
+            >
+              {products.map((item) => (
+                <ProductCard key={item._id} data={item} />
+              ))}
+            </div>
+          ) : (
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-12 text-center shadow-soft">
+              <h2 className="font-display text-xl font-bold text-ink mb-2">
+                No matching products
+              </h2>
+              <p className="text-sm text-ink-secondary mb-6">
+                Try adjusting your price range or clearing filters to see more gear.
+              </p>
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="px-5 py-2.5 rounded-xl bg-ink text-white text-sm font-semibold hover:bg-slate-800 transition-colors"
+              >
+                Reset Filters
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}

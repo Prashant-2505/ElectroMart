@@ -1,263 +1,375 @@
-'use client'
-import { motion } from 'framer-motion';
+import Image from 'next/image';
+import Link from 'next/link';
+import {
+  FiArrowRight,
+  FiRefreshCw,
+  FiShield,
+  FiTruck,
+  FiZap,
+} from 'react-icons/fi';
+import { getHomeCatalogData } from '@/lib/catalog';
+import Crousel from '@/components/Crousel';
+import ProductCard from '@/components/ProductCard';
+import NewsletterSection from '@/components/NewsletterSection';
 
-import Image from "next/image"
-import { Button } from "@nextui-org/react"
-import Crousel from "@/components/Crousel/index"
-import laptop from '../../public/image/laptop.jpeg'
-import phone from '../../public/image/phone.jpeg'
-import headphone from '../../public/image/headphone.jpeg'
-import headphone2 from '../../public/image/headphone2.jpeg'
-import earbud from '../../public/image/earbud.jpeg'
+export const dynamic = 'force-dynamic';
 
-import React, { useEffect, useState } from "react";
-import { fetchCategory } from "@/services/category";
-import { getLimitedProduct } from '@/services/product/'
-import 'swiper/swiper-bundle.css';
-import 'swiper/css';
-import 'swiper/css/navigation';
-import 'swiper/css/pagination';
-import 'swiper/css/scrollbar';
-import { useRouter } from "next/navigation";
-import Footer from '@/components/Footer/index'
+const TRUST_ITEMS = [
+  {
+    icon: FiTruck,
+    title: 'Free Express Delivery',
+    desc: 'On all orders above ₹2,999 across India',
+  },
+  {
+    icon: FiShield,
+    title: '2-Year Official Warranty',
+    desc: 'Authorized hardware coverage & support',
+  },
+  {
+    icon: FiRefreshCw,
+    title: '30-Day Easy Returns',
+    desc: 'Hassle-free pickup and instant refunds',
+  },
+  {
+    icon: FiZap,
+    title: 'Verified Genuine Tech',
+    desc: 'Factory-sealed gear direct from partners',
+  },
+];
 
+export default async function HomePage() {
+  const { data } = await getHomeCatalogData();
+  const categories = data?.categories || [];
+  const subCategories = data?.subCategories || [];
+  const featuredProducts = data?.featuredProducts || [];
 
+  const getSubId = (slug, fallback) =>
+    subCategories.find((s) => s.slug === slug)?._id || fallback;
 
-export default function Home() {
-
-  const router = useRouter()
-
-  const [category, setCategory] = useState([]);
-  const [subCategory, setSubCategory] = useState([]);
-  const [parentCategoryIDs, setParentCategoryIDs] = useState([]);
-
-  const [product, setProduct] = useState([])
-
-  const getAllProduct = async () => {
-    try {
-      const { data } = await getLimitedProduct()
-      if (data.success) {
-        setProduct(data.Product)
-      }
-      else {
-        console.log('Error getting product')
-      }
-    } catch (error) {
-      console.log(error)
-    }
-  }
-
-  const getAllCategory = async () => {
-    try {
-      const { data } = await fetchCategory({ type: "category", limit: "4" });
-
-      if (data.success) {
-        setCategory(data.AllCategory);
-      } else {
-        console.error("Error fetching categories");
-      }
-    } catch (error) {
-      console.error("Error:", error);
-    }
-  };
-
-  const getSubCategories = async () => {
-    try {
-      setSubCategory([]);
-
-
-      const { data } = await fetchCategory({
-        type: "subcategory",
-        parentCategory: "657c3153609a340d2d8c48dc",
-        limit: "8",
-      });
-
-      if (data.success) {
-        setSubCategory(data.AllCategory)
-      } else {
-        console.error("Error fetching subcategories");
-      }
-
-    } catch (error) {
-      console.error("Error:", error);
-    }
-  };
-
-
-
-  useEffect(() => {
-    getAllCategory();
-    getAllProduct()
-  }, []);
-
-  useEffect(() => {
-    setParentCategoryIDs(category.map((i) => i._id));
-  }, [category]);
-
-  useEffect(() => {
-    if (category.length === 4) {
-      getSubCategories();
-    }
-  }, [category]);
+  const laptopsId = getSubId('laptops', 'sub_laptops');
+  const phonesId = getSubId('smartphones', 'sub_smartphones');
+  const headphonesId = getSubId('headphones', 'sub_headphones');
+  const earbudsId = getSubId('earbuds', 'sub_earbuds');
+  const displaysId = getSubId('displays', 'sub_monitors');
+  const keyboardsId = getSubId('keyboards', 'sub_keyboards');
+  const camerasId = getSubId('cameras', 'sub_cameras');
 
   return (
-    <main className="flex min-h-screen flex-col pt-[7rem]  md:pt-[4.5rem] mt-2 ">
-
-      {/* start */}
-
-      {/*div 1 */}
-      <div
-        className=" flex justify-between items-center gap-4 md:gap-0 sm:flex-col sm:gap-0 sm:mb-8">
-
-        <div className=" w-[50vw] h-[80vh]  relative lg:w-[30vw] lg:h-[40vh] md:w-[34vw] sm:w-full xs:h-[60vh]">
+    <main className="overflow-x-hidden">
+      {/* Hero Section */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8">
+        <div className="relative rounded-3xl overflow-hidden bg-[#EEF1F5] border border-slate-200/80 min-h-[460px] sm:min-h-[520px] flex items-center shadow-soft">
           <Image
-            className=" object-cover w-full h-full "
-            src={laptop} />
-          <motion.div
-            initial={{ y: -1000 }}
-            animate={{ y: 0 }}
-            transition={{ duration: 1, delay: 0.5 }}
-            className="absolute top-10 left-8">
-            <h1 className=" text-3xl mb-5 font-bold "> Shop the Best</h1>
-            <h1 className=" text-3xl font-bold "> Laptops Now !</h1>
+            src="/image/hero-laptop.jpg"
+            alt="AeroBook Pro 14 ultrabook resting on minimalist plinth"
+            fill
+            priority
+            sizes="(max-width: 1280px) 100vw, 1280px"
+            className="object-cover object-right"
+          />
+          {/* Subtle readability scrim on the left */}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#F4F6F9]/95 via-[#F4F6F9]/80 to-transparent" />
 
-            <p className="mt-8 text-semibold">Pair best software with best hardware to provide </p>
-            <p className="text-semibold">power of computation</p>
-
-            <Button 
-            onClick={()=>router.push('/products/657eea56923cb11a492569df')}
-            className=" bg-white mt-7 p-6 text">
-              Show Now
-            </Button>
-          </motion.div>
-        </div>
-
-        <div 
-        
-        className="w-[30vw] h-[80vh] cursor-pointer lg:h-[40vh] md:w-[33vw] sm:w-full sm:text-center xs:h-[60vh]">
-          <Image src={phone} className="h-[70%]" />
-          <motion.h1
-          initial={{ y: -1000 }}
-          animate={{ y: 0 }}
-          transition={{ duration: 1, delay: 0.5 }}
-           className="font-bold p-3 text-xl">Best Smartphone</motion.h1>
-          <motion.h1 
-          initial={{ y: -1000 }}
-          animate={{ y: 0 }}
-          transition={{ duration: 1, delay: 0.5 }}
-          className="font-bold p-3 text-xl">In Your Range !</motion.h1>
-        </div>
-
-
-        <div className="w-[20vw] h-[80vh] flex flex-col  gap-[4vh] lg:w-[30vw] lg:h-[40vh] md:w-[33vw] md:gap-0 sm:w-full sm:flex-row sm:h-[40vh] sm:gap-0 xs:flex-col xs:h-auto">
-
-          <div className="  h-[38vh] w-full relative cursor-pointer lg:h-[18vh] md:h-[20vh] sm:h-[100%]">
-            <Image src={headphone} className=" object-cover h-full" />
-            <Button
-            onClick={()=>router.push('/products/657eeeff923cb11a492569e9')}
-             className="absolute bottom-7 left-3 font-semibold  rounded-md p-2 bg-slate-50 opacity-70">Play now</Button>
-          </div>
-          <div className="  h-[38vh] w-full relative cursor-pointer lg:h-[18vh] md:h-[20vh] sm:h-[100%]">
-            <Image src={earbud} className=" object-cover w-full h-full" />
-            <Button
-            onClick={()=>router.push('/products/657eef14923cb11a492569ed')}
-             className="absolute bottom-7 left-3 font-semibold  rounded-md p-2 bg-slate-50 opacity-70">Explore Our New Earbuds</Button>
+          <div className="relative z-10 px-6 py-12 sm:px-12 lg:px-16 max-w-xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent mb-4">
+              New 2026 Collection
+            </p>
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-ink leading-[1.05]">
+              Hardware built for clarity and speed.
+            </h1>
+            <p className="mt-5 text-base sm:text-lg text-ink-secondary leading-relaxed max-w-md">
+              Discover precision laptops, flagship titanium phones, and studio-tuned
+              audio crafted for everyday performance.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Link
+                href={`/products/${laptopsId}`}
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-ink text-white text-sm font-semibold hover:bg-slate-800 transition-colors shadow-sm"
+              >
+                Shop Laptops
+                <FiArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                href="/products/all"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white/90 backdrop-blur-sm border border-slate-200 text-ink text-sm font-semibold hover:bg-white transition-colors"
+              >
+                Explore Catalog
+              </Link>
+            </div>
           </div>
         </div>
 
-      </div>
+        {/* Secondary Editorial Row */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 mt-5">
+          <Link
+            href={`/products/${phonesId}`}
+            className="group relative rounded-2xl overflow-hidden bg-[#F3F4F6] border border-slate-200/80 aspect-[16/10] shadow-soft"
+          >
+            <Image
+              src="/image/smartphone-titanium.jpg"
+              alt="Flagship titanium smartphone"
+              fill
+              sizes="(max-width: 768px) 100vw, 33vw"
+              className="object-cover transition-transform duration-500 group-hover:scale-105"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-ink/60 via-ink/10 to-transparent" />
+            <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between text-white">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-white/80">
+                  Mobile
+                </p>
+                <h2 className="font-display text-xl font-bold tracking-tight">
+                  Titanium Smartphones
+                </h2>
+              </div>
+              <span className="w-9 h-9 rounded-full bg-white/90 text-ink flex items-center justify-center group-hover:bg-white transition-colors">
+                <FiArrowRight className="w-4 h-4" />
+              </span>
+            </div>
+          </Link>
 
-      {/* div 2 crousel */}
-      <div className=" w-full h-[40%] mt-10 sm:mt-0 p-5">
-        <Crousel data={subCategory} />
-      </div>
+          <Link
+            href={`/products/${headphonesId}`}
+            className="group relative rounded-2xl overflow-hidden bg-[#F3F4F6] border border-slate-200/80 aspect-[16/10] shadow-soft"
+          >
+            <Image
+              src="/image/headphones-obsidian.jpg"
+              alt="Matte obsidian noise-canceling headphones"
+              fill
+              sizes="(max-width: 768px) 100vw, 33vw"
+              className="object-cover transition-transform duration-500 group-hover:scale-105"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-ink/60 via-ink/10 to-transparent" />
+            <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between text-white">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-white/80">
+                  Audio
+                </p>
+                <h2 className="font-display text-xl font-bold tracking-tight">
+                  Noise-Canceling ANC
+                </h2>
+              </div>
+              <span className="w-9 h-9 rounded-full bg-white/90 text-ink flex items-center justify-center group-hover:bg-white transition-colors">
+                <FiArrowRight className="w-4 h-4" />
+              </span>
+            </div>
+          </Link>
 
-      {/* div 3  */}
-      <div className=" w-full  mt-16 p-5">
-        <h1 className=" text-center text-5xl font-bold uppercase mb-[4rem] xs:font-bold xs:text-3xl">Featured Collection</h1>
-        <Crousel data={product} type={'product'} />
-      </div>
+          <Link
+            href={`/products/${earbudsId}`}
+            className="group relative rounded-2xl overflow-hidden bg-[#F3F4F6] border border-slate-200/80 aspect-[16/10] shadow-soft"
+          >
+            <Image
+              src="/image/earbuds-pearl.jpg"
+              alt="Pearl-white wireless earbuds with charging case"
+              fill
+              sizes="(max-width: 768px) 100vw, 33vw"
+              className="object-cover transition-transform duration-500 group-hover:scale-105"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-ink/60 via-ink/10 to-transparent" />
+            <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between text-white">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-white/80">
+                  Wireless
+                </p>
+                <h2 className="font-display text-xl font-bold tracking-tight">
+                  True Wireless Earbuds
+                </h2>
+              </div>
+              <span className="w-9 h-9 rounded-full bg-white/90 text-ink flex items-center justify-center group-hover:bg-white transition-colors">
+                <FiArrowRight className="w-4 h-4" />
+              </span>
+            </div>
+          </Link>
+        </div>
+      </section>
 
-      {/* div 4 */}
-      <div className=" w-full h-[40%] mt-16 flex  justify-center items-center gap-10 rounded-md p-8 md:h-auto md:flex-wrap sm:flex-col sm:w-full xs:w-[100vw] xs:flex-row xs:flex-nowrap xs:overflow-x-scroll xs:justify-normal">
+      {/* Trust Bar */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 border-y border-slate-200/80 py-8">
+          {TRUST_ITEMS.map(({ icon: Icon, title, desc }) => (
+            <div key={title} className="flex items-start gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center text-ink shrink-0">
+                <Icon className="w-[18px] h-[18px]" />
+              </div>
+              <div>
+                <h3 className="font-display text-sm font-semibold text-ink">{title}</h3>
+                <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">{desc}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
 
-        <div onClick={() => router.push('/products/657eea56923cb11a492569df')}
-          className="w-[30%] h-full relative overflow-hidden md:w-[40vw] sm:w-full sm:h-[40vh]  xs:overflow-visible xs:flex-none xs:[100vw]">
-          <img className=" w-full h-full object-cover hover:scale-105 duration-200 ease-in-out "
-            src={subCategory[0]?.photos} alt="category iamge" />
-          <div className=" absolute top-10 left-8">
-            <p className=" text-4xl font-bold  tracking-wider">{subCategory[0]?.name}</p>
-            <p className=" pt-6 text-xl font-semibold ">The best you can buy</p>
-            <p className=" pt-2 underline cursor-pointer">Buy Now</p>
+      {/* Browse Categories Carousel */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div className="flex items-end justify-between gap-4 mb-6">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-accent mb-1">
+              Departments
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink">
+              Shop by category
+            </h2>
+          </div>
+          <Link
+            href="/products/all"
+            className="text-sm font-semibold text-ink-secondary hover:text-ink inline-flex items-center gap-1 shrink-0"
+          >
+            View all
+            <FiArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+        <Crousel data={subCategories} type="category" />
+      </section>
+
+      {/* Featured Collection Grid */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        <div className="flex items-end justify-between gap-4 mb-8">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-accent mb-1">
+              Curated Picks
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink">
+              Featured collection
+            </h2>
+          </div>
+          <Link
+            href="/products/all"
+            className="text-sm font-semibold text-ink-secondary hover:text-ink inline-flex items-center gap-1 shrink-0"
+          >
+            All products
+            <FiArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+          {featuredProducts.map((product, idx) => (
+            <ProductCard
+              key={product._id}
+              data={product}
+              priority={idx < 4}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* Creator & Workspace Showcase */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {[
+            {
+              title: '5K Studio Displays',
+              sub: 'Color-calibrated clarity for design & code',
+              img: '/image/monitor-studio.jpg',
+              href: `/products/${displaysId}`,
+            },
+            {
+              title: 'Mechanical Keyboards',
+              sub: 'Gasket-mounted aluminum typing feel',
+              img: '/image/keyboard-mech.jpg',
+              href: `/products/${keyboardsId}`,
+            },
+            {
+              title: 'Mirrorless Imaging',
+              sub: 'Tactile dials and crisp prime optics',
+              img: '/image/camera-mirrorless.jpg',
+              href: `/products/${camerasId}`,
+            },
+          ].map((card) => (
+            <Link
+              key={card.title}
+              href={card.href}
+              className="group bg-white border border-slate-200/80 rounded-2xl overflow-hidden flex flex-col transition-all duration-300 hover:shadow-elevated"
+            >
+              <div className="relative aspect-[4/3] bg-[#F3F4F6] overflow-hidden">
+                <Image
+                  src={card.img}
+                  alt={card.title}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 33vw"
+                  className="object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+              </div>
+              <div className="p-5 flex items-center justify-between gap-4">
+                <div>
+                  <h3 className="font-display font-bold text-lg text-ink">
+                    {card.title}
+                  </h3>
+                  <p className="text-sm text-ink-secondary mt-0.5">{card.sub}</p>
+                </div>
+                <span className="w-9 h-9 rounded-xl bg-surface-muted text-ink flex items-center justify-center shrink-0 group-hover:bg-ink group-hover:text-white transition-colors">
+                  <FiArrowRight className="w-4 h-4" />
+                </span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Audio Spotlight Split Section */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-4">
+        <div className="bg-white border border-slate-200/80 rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-2 shadow-soft">
+          <div className="relative min-h-[320px] lg:min-h-[440px] bg-[#F3F4F6]">
+            <Image
+              src="/image/headphones-silver.jpg"
+              alt="Studio ANC X1 Stone Edition wireless headphones"
+              fill
+              sizes="(max-width: 1024px) 100vw, 50vw"
+              className="object-cover"
+            />
+          </div>
+          <div className="p-8 sm:p-12 lg:p-16 flex flex-col justify-center">
+            <p className="text-xs font-semibold uppercase tracking-widest text-accent mb-3">
+              Audio Spotlight
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-ink leading-tight">
+              Silence the room. Hear every detail.
+            </h2>
+            <p className="mt-4 text-base text-ink-secondary leading-relaxed max-w-md">
+              Meet the Studio ANC X1 Stone Edition — custom 40mm beryllium drivers,
+              42-hour battery life, and featherlight anodized aluminum crafted for long
+              listening sessions.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Link
+                href={`/products/${headphonesId}`}
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-ink text-white text-sm font-semibold hover:bg-slate-800 transition-colors"
+              >
+                Shop Headphones
+                <FiArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                href="/products/cat_audio"
+                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl text-sm font-semibold text-ink-secondary hover:text-ink transition-colors"
+              >
+                Explore all audio
+              </Link>
+            </div>
           </div>
         </div>
+      </section>
 
-        <div onClick={() => router.push('products/65832f8f668636f8a82e81a0')}
-          className="w-[30%] h-full relative overflow-hidden md:w-[40vw] sm:w-full sm:h-[40vh]  xs:overflow-visible xs:flex-none xs:w-[100vw]">
-          <img className=" w-full h-full object-cover hover:scale-105 duration-200 ease-in-out"
-            src={subCategory[2]?.photos} alt="category iamge" />
-          <div className=" absolute top-10 left-8">
-            <p className=" text-4xl font-bold  tracking-wider">{subCategory[2]?.name}</p>
-            <p className=" pt-6 text-xl font-semibold ">The best you can buy</p>
-            <p className=" pt-2 underline cursor-pointer">Buy Now</p>
+      {/* Newsletter */}
+      <NewsletterSection />
+
+      {/* Category quick index for SEO & discovery */}
+      {categories.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-6">
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-ink-muted">
+            <span>Browse:</span>
+            {categories.map((cat) => (
+              <Link
+                key={cat._id}
+                href={`/products/${cat._id}`}
+                className="px-3 py-1 rounded-full bg-white border border-slate-200/80 hover:border-slate-300 hover:text-ink transition-colors"
+              >
+                {cat.name}
+              </Link>
+            ))}
           </div>
-        </div>
-
-
-
-
-        <div onClick={() => router.push('products/658d686aeb67375724681efc')}
-          className="w-[30%] h-full relative overflow-hidden md:w-[40vw] sm:w-full sm:h-[40vh]  xs:overflow-visible xs:flex-none xs:w-[100vw]">
-          <img className=" w-full h-full object-cover hover:scale-105 duration-200 ease-in-out"
-            src={subCategory[4]?.photos} alt="category iamge" />
-          <div className=" absolute top-10 left-8">
-            <p className=" text-4xl font-bold  tracking-wider">{subCategory[4]?.name}</p>
-            <p className=" pt-6 text-xl font-semibold ">The best you can buy</p>
-            <p className=" pt-2 underline cursor-pointer">Buy Now</p>
-          </div>
-        </div>
-
-      </div>
-
-      {/* div 5 */}
-      <div className="flex h-[80vh] w-full mt-9 bg-white p-6 shadow-md shadow-white lg:h-[50vh] sm:flex-col sm:h-auto">
-        <div className=" w-[50%] h-full sm:w-full sm:h-[40vh]">
-          <Image className=" w-full h-full object-contain lg:object-fill"
-            src={headphone2} alt="product image" />
-        </div>
-        <div className=" w-[50%] h-full  p-10 sm:w-full">
-          <h1 className=" text-5xl font-bold tracking-wider xs:text-4xl">Unbelievable Savings Await You!</h1>
-          <p className=" pt-9">
-            Pair youself with the best trend ongoing and make yourselg update with rocking headphones, or even provide a review.
-          </p>
-          <Button onClick={() => router.push('products/657eeeff923cb11a492569e9')}
-            className=" rounded-none bg-black text-white mt-10 ">
-            Shop now
-          </Button>
-        </div>
-      </div>
-
-      {/* div 6 banner */}
-      <div className=" h-[20vh]  w-full flex mt-7 sm:flex-col xs:h-[30vh]">
-        <div className=" w-[50%]  p-4 px-10  sm:flex-col sm:justify-center sm:items-center sm:w-full">
-          <h1 className=" font-bold text-3xl">Subscribe to our emails</h1>
-          <p >Be the first to know about new collections and exclusive offers.</p>
-        </div>
-
-        <div className=" h-full w-[50%]  flex justify-center items-center sm:w-full">
-          <div className=" flex items-center justify-between p-4 border-2 rounded-md border-black bg-white w-[25rem] h-[3rem]">
-            <input className=" outline-none" type="text" placeholder=" Email" />
-            <p className=" font-bold p-2">Subscribe</p>
-          </div>
-        </div>
-      </div>
-
-      {/* div 6 footer */}
-      <div className=" mt-10">
-        <Footer />
-      </div>
+        </section>
+      )}
     </main>
-
-  )
+  );
 }
-
