@@ -46,46 +46,55 @@ export function isBrokenExternalImage(url) {
 export function pickStudioImage(label = '', variantIndex = 0) {
   const text = String(label || '').toLowerCase();
 
-  if (text.includes('iphone') || text.includes('phone') || text.includes('mobile') || text.includes('smartphone')) {
-    return '/image/smartphone-titanium.jpg';
-  }
-  if (text.includes('ear bud') || text.includes('earbud') || text.includes('buds') || text.includes('airpod')) {
-    return '/image/earbuds-pearl.jpg';
-  }
-  if (text.includes('headphone') || text.includes('ranger') || text.includes('anc') || text.includes('headset')) {
+  // Check headphones BEFORE phone!
+  if (/\b(headphone|headphones|headset|ranger|anc)\b/.test(text) || text.includes('headphone')) {
     return variantIndex % 2 === 1
       ? '/image/headphones-silver.jpg'
       : '/image/headphones-obsidian.jpg';
   }
-  if (text.includes('speaker') || text.includes('audio') || text.includes('sound')) {
-    return '/image/speaker-acoustic.jpg';
+  if (text.includes('ear bud') || text.includes('earbud') || /\bbuds?\b/.test(text) || text.includes('airpod')) {
+    return '/image/earbuds-pearl.jpg';
   }
-  if (text.includes('keyboard') || text.includes('keyframe')) {
-    return '/image/keyboard-mech.jpg';
-  }
-  if (text.includes('monitor') || text.includes('display') || text.includes('odyssey') || text.includes('nitro') || text.includes('frontech') || text.includes('screen')) {
-    return '/image/monitor-studio.jpg';
-  }
-  if (text.includes('tablet') || text.includes('ipad') || text.includes('canvas tab')) {
-    return '/image/tablet-slate.jpg';
-  }
-  if (text.includes('watch') || text.includes('chrono') || text.includes('wearable')) {
-    return '/image/smartwatch-titanium.jpg';
-  }
-  if (text.includes('camera') || text.includes('optica') || text.includes('mirrorless')) {
-    return '/image/camera-mirrorless.jpg';
-  }
-  if (text.includes('mouse') || text.includes('artic fox') || text.includes('controller') || text.includes('pad') || text.includes('vr') || text.includes('gaming')) {
-    return '/image/controller-wireless.jpg';
-  }
-  if (text.includes('fan') || text.includes('light') || text.includes('home')) {
-    return '/image/speaker-acoustic.jpg';
-  }
-  if (text.includes('dell') || text.includes('corebook') || text.includes('tuf') || text.includes('vivobook') || text.includes('thinkpad') || text.includes('laptop') || text.includes('desktop') || text.includes('computer') || text.includes('macbook') || text.includes('aerobook')) {
+  // Check laptops BEFORE pad/gaming/audio (so Thinkpad & TUF gaming laptop match laptop!)
+  if (
+    /\b(laptop|laptops|notebook|macbook|thinkpad|vivobook|corebook|aerobook|dell|desktop|computer|tuf)\b/.test(text)
+  ) {
     if (text.includes('tuf') || text.includes('thinkpad') || variantIndex % 2 === 1) {
       return '/image/hero-laptop.jpg';
     }
     return '/image/laptop-silver.jpg';
+  }
+  // Check monitors / displays
+  if (/\b(monitor|display|odyssey|nitro|frontech|screen)\b/.test(text)) {
+    return '/image/monitor-studio.jpg';
+  }
+  // Check keyboards
+  if (/\b(keyboard|keyframe)\b/.test(text)) {
+    return '/image/keyboard-mech.jpg';
+  }
+  // Check smartphones
+  if (/\b(iphone|smartphone|phone|mobile)\b/.test(text)) {
+    return '/image/smartphone-titanium.jpg';
+  }
+  // Check tablets
+  if (/\b(tablet|tablets|ipad|canvas tab)\b/.test(text)) {
+    return '/image/tablet-slate.jpg';
+  }
+  // Check smartwatches
+  if (/\b(watch|smartwatch|chrono|wearable)\b/.test(text)) {
+    return '/image/smartwatch-titanium.jpg';
+  }
+  // Check cameras
+  if (/\b(camera|optica|mirrorless)\b/.test(text)) {
+    return '/image/camera-mirrorless.jpg';
+  }
+  // Check mouse / controllers / VR / gaming
+  if (/\b(mouse|artic fox|controller|gamepad|vr|gaming)\b/.test(text)) {
+    return '/image/controller-wireless.jpg';
+  }
+  // Check speakers / audio / smart home
+  if (/\b(speaker|speakers|soundbar|audio|fan|light)\b/.test(text)) {
+    return '/image/speaker-acoustic.jpg';
   }
 
   return '/image/laptop-silver.jpg';
@@ -100,7 +109,7 @@ export function resolveImageUrl(url, fallbackLabel = '', variantIndex = 0) {
 
 export function normalizeProductMedia(product) {
   if (!product) return product;
-  const label = `${product.productName || ''} ${product.brand || ''} ${product.description || ''}`;
+  const primaryLabel = `${product.productName || ''} ${product.brand || ''}`;
   const rawPhotos = Array.isArray(product.photos) ? product.photos.filter(Boolean) : [];
   const validLocalOrExternal = rawPhotos.filter((url) => !isBrokenExternalImage(url));
 
@@ -108,8 +117,8 @@ export function normalizeProductMedia(product) {
     return { ...product, photos: validLocalOrExternal };
   }
 
-  const primary = pickStudioImage(label, 0);
-  const secondary = pickStudioImage(label, 1);
+  const primary = pickStudioImage(primaryLabel, 0);
+  const secondary = pickStudioImage(primaryLabel, 1);
   return {
     ...product,
     photos: primary === secondary ? [primary] : [primary, secondary],
