@@ -43,6 +43,12 @@ export default function ProductDetailClient({
   );
   const [quantity, setQuantity] = useState(1);
   const [addedFeedback, setAddedFeedback] = useState(false);
+  const [imgFailed, setImgFailed] = useState({});
+
+  const fallbackPhoto = getProductImage({ productName: product?.productName, photos: [] }, 0);
+  const activeSrc = imgFailed[activePhoto]
+    ? fallbackPhoto
+    : getProductImage(product, activePhoto);
 
   const effectivePrice = getEffectivePrice(product);
   const discount = getDiscountPercent(product);
@@ -54,7 +60,7 @@ export default function ProductDetailClient({
     addItem(product, {
       color: selectedColor,
       quantity,
-      image: getProductImage(product, activePhoto),
+      image: activeSrc,
     });
     setAddedFeedback(true);
     toast.success(`${product.productName} (${selectedColor}) added to cart`);
@@ -66,7 +72,7 @@ export default function ProductDetailClient({
     addItem(product, {
       color: selectedColor,
       quantity,
-      image: getProductImage(product, activePhoto),
+      image: activeSrc,
     });
     router.push('/cart');
   };
@@ -111,11 +117,12 @@ export default function ProductDetailClient({
         <div className="lg:col-span-7 space-y-4">
           <div className="relative aspect-[4/3] w-full rounded-3xl overflow-hidden bg-[#F3F4F6] border border-slate-200/80 shadow-soft">
             <Image
-              src={photos[activePhoto] || photos[0]}
+              src={activeSrc}
               alt={product.productName}
               fill
               priority
               sizes="(max-width: 1024px) 100vw, 58vw"
+              onError={() => setImgFailed((prev) => ({ ...prev, [activePhoto]: true }))}
               className="object-cover"
             />
             {discount > 0 && (

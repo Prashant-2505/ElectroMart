@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { getEffectivePrice, getProductImage } from '@/lib/format';
+import { getEffectivePrice, getProductImage, resolveImageUrl } from '@/lib/format';
 
 const CartContext = createContext(null);
 
@@ -17,7 +17,7 @@ function normalizeItem(raw) {
     originalPrice: Number(raw?.originalPrice) || unitPrice,
     totalPrice: unitPrice * quantity,
     quantity,
-    image: raw?.image || '/image/laptop-silver.jpg',
+    image: resolveImageUrl(raw?.image, raw?.productName || ''),
     brand: raw?.brand || '',
   };
 }

@@ -30,10 +30,104 @@ export function escapeRegex(value = '') {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const DEAD_IMAGE_PATTERNS = [
+  'nayemdevs.com',
+  'firebasestorage.googleapis.com/v0/b/electromart-c0c39',
+];
+
+export function isBrokenExternalImage(url) {
+  if (!url || typeof url !== 'string') return true;
+  const trimmed = url.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith('/')) return false;
+  return DEAD_IMAGE_PATTERNS.some((pattern) => trimmed.includes(pattern));
+}
+
+export function pickStudioImage(label = '', variantIndex = 0) {
+  const text = String(label || '').toLowerCase();
+
+  if (text.includes('iphone') || text.includes('phone') || text.includes('mobile') || text.includes('smartphone')) {
+    return '/image/smartphone-titanium.jpg';
+  }
+  if (text.includes('ear bud') || text.includes('earbud') || text.includes('buds') || text.includes('airpod')) {
+    return '/image/earbuds-pearl.jpg';
+  }
+  if (text.includes('headphone') || text.includes('ranger') || text.includes('anc') || text.includes('headset')) {
+    return variantIndex % 2 === 1
+      ? '/image/headphones-silver.jpg'
+      : '/image/headphones-obsidian.jpg';
+  }
+  if (text.includes('speaker') || text.includes('audio') || text.includes('sound')) {
+    return '/image/speaker-acoustic.jpg';
+  }
+  if (text.includes('keyboard') || text.includes('keyframe')) {
+    return '/image/keyboard-mech.jpg';
+  }
+  if (text.includes('monitor') || text.includes('display') || text.includes('odyssey') || text.includes('nitro') || text.includes('frontech') || text.includes('screen')) {
+    return '/image/monitor-studio.jpg';
+  }
+  if (text.includes('tablet') || text.includes('ipad') || text.includes('canvas tab')) {
+    return '/image/tablet-slate.jpg';
+  }
+  if (text.includes('watch') || text.includes('chrono') || text.includes('wearable')) {
+    return '/image/smartwatch-titanium.jpg';
+  }
+  if (text.includes('camera') || text.includes('optica') || text.includes('mirrorless')) {
+    return '/image/camera-mirrorless.jpg';
+  }
+  if (text.includes('mouse') || text.includes('artic fox') || text.includes('controller') || text.includes('pad') || text.includes('vr') || text.includes('gaming')) {
+    return '/image/controller-wireless.jpg';
+  }
+  if (text.includes('fan') || text.includes('light') || text.includes('home')) {
+    return '/image/speaker-acoustic.jpg';
+  }
+  if (text.includes('dell') || text.includes('corebook') || text.includes('tuf') || text.includes('vivobook') || text.includes('thinkpad') || text.includes('laptop') || text.includes('desktop') || text.includes('computer') || text.includes('macbook') || text.includes('aerobook')) {
+    if (text.includes('tuf') || text.includes('thinkpad') || variantIndex % 2 === 1) {
+      return '/image/hero-laptop.jpg';
+    }
+    return '/image/laptop-silver.jpg';
+  }
+
+  return '/image/laptop-silver.jpg';
+}
+
+export function resolveImageUrl(url, fallbackLabel = '', variantIndex = 0) {
+  if (!isBrokenExternalImage(url)) {
+    return url;
+  }
+  return pickStudioImage(fallbackLabel, variantIndex);
+}
+
+export function normalizeProductMedia(product) {
+  if (!product) return product;
+  const label = `${product.productName || ''} ${product.brand || ''} ${product.description || ''}`;
+  const rawPhotos = Array.isArray(product.photos) ? product.photos.filter(Boolean) : [];
+  const validLocalOrExternal = rawPhotos.filter((url) => !isBrokenExternalImage(url));
+
+  if (validLocalOrExternal.length > 0) {
+    return { ...product, photos: validLocalOrExternal };
+  }
+
+  const primary = pickStudioImage(label, 0);
+  const secondary = pickStudioImage(label, 1);
+  return {
+    ...product,
+    photos: primary === secondary ? [primary] : [primary, secondary],
+  };
+}
+
+export function normalizeCategoryMedia(category) {
+  if (!category) return category;
+  return {
+    ...category,
+    photos: resolveImageUrl(category.photos, category.name || '', 0),
+  };
+}
+
 export function getProductImage(product, index = 0) {
   const photos = Array.isArray(product?.photos) ? product.photos.filter(Boolean) : [];
-  if (photos.length === 0) return '/image/laptop-silver.jpg';
-  return photos[index] || photos[0];
+  const candidate = photos[index] || photos[0];
+  return resolveImageUrl(candidate, product?.productName || product?.description || '', index);
 }
 
 export function resolveColorHex(colorName = '') {

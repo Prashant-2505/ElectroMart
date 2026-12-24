@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import { FiArrowRight, FiPlus, FiTrash2, FiUploadCloud } from 'react-icons/fi';
 import { getFirebaseStorage } from '@/firebase';
+import { resolveImageUrl } from '@/lib/format';
 import {
   addCategory,
   addSubCategory,
@@ -205,7 +206,7 @@ export default function AddCategory({ type = 'category' }) {
               <div className="flex items-center gap-4 min-w-0">
                 <div className="relative w-16 h-12 rounded-lg overflow-hidden bg-[#F3F4F6] shrink-0">
                   <Image
-                    src={cat.photos || '/image/laptop-silver.jpg'}
+                    src={resolveImageUrl(cat.photos, cat.name || '')}
                     alt={cat.name}
                     fill
                     sizes="64px"

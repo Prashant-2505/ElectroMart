@@ -6,6 +6,36 @@ import Link from 'next/link';
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import ProductCard from '@/components/ProductCard';
 
+import { resolveImageUrl, pickStudioImage } from '@/lib/format';
+
+function CategoryTile({ sub }) {
+  const [src, setSrc] = React.useState(resolveImageUrl(sub.photos, sub.name));
+  return (
+    <Link
+      href={`/products/${sub._id}`}
+      className="snap-start shrink-0 w-[160px] sm:w-[195px] group"
+    >
+      <div className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden transition-all duration-300 group-hover:shadow-elevated group-hover:border-slate-300">
+        <div className="relative aspect-[4/3] bg-[#F3F4F6] overflow-hidden">
+          <Image
+            src={src}
+            alt={sub.name}
+            fill
+            sizes="200px"
+            onError={() => setSrc(pickStudioImage(sub.name))}
+            className="object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        </div>
+        <div className="px-3.5 py-3 text-center">
+          <p className="font-display font-semibold text-sm text-ink group-hover:text-accent transition-colors">
+            {sub.name}
+          </p>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
 export default function Crousel({ data = [], type = 'category' }) {
   const scrollerRef = useRef(null);
 
@@ -42,30 +72,7 @@ export default function Crousel({ data = [], type = 'category' }) {
                 <ProductCard data={product} />
               </div>
             ))
-          : data.map((sub) => (
-              <Link
-                key={sub._id}
-                href={`/products/${sub._id}`}
-                className="snap-start shrink-0 w-[160px] sm:w-[195px] group"
-              >
-                <div className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden transition-all duration-300 group-hover:shadow-elevated group-hover:border-slate-300">
-                  <div className="relative aspect-[4/3] bg-[#F3F4F6] overflow-hidden">
-                    <Image
-                      src={sub.photos || '/image/laptop-silver.jpg'}
-                      alt={sub.name}
-                      fill
-                      sizes="200px"
-                      className="object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                  </div>
-                  <div className="px-3.5 py-3 text-center">
-                    <p className="font-display font-semibold text-sm text-ink group-hover:text-accent transition-colors">
-                      {sub.name}
-                    </p>
-                  </div>
-                </div>
-              </Link>
-            ))}
+          : data.map((sub) => <CategoryTile key={sub._id} sub={sub} />)}
       </div>
 
       <button

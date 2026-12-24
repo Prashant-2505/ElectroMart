@@ -43,16 +43,36 @@ export default async function HomePage() {
   const subCategories = data?.subCategories || [];
   const featuredProducts = data?.featuredProducts || [];
 
-  const getSubId = (slug, fallback) =>
-    subCategories.find((s) => s.slug === slug)?._id || fallback;
+  const findSubId = (terms, fallback = 'all') => {
+    const match = subCategories.find((s) =>
+      terms.some(
+        (t) =>
+          (s.slug || '').toLowerCase().includes(t) ||
+          (s.name || '').toLowerCase().includes(t)
+      )
+    );
+    return match?._id || fallback;
+  };
 
-  const laptopsId = getSubId('laptops', 'sub_laptops');
-  const phonesId = getSubId('smartphones', 'sub_smartphones');
-  const headphonesId = getSubId('headphones', 'sub_headphones');
-  const earbudsId = getSubId('earbuds', 'sub_earbuds');
-  const displaysId = getSubId('displays', 'sub_monitors');
-  const keyboardsId = getSubId('keyboards', 'sub_keyboards');
-  const camerasId = getSubId('cameras', 'sub_cameras');
+  const findCatId = (terms, fallback = 'all') => {
+    const match = categories.find((c) =>
+      terms.some(
+        (t) =>
+          (c.slug || '').toLowerCase().includes(t) ||
+          (c.name || '').toLowerCase().includes(t)
+      )
+    );
+    return match?._id || fallback;
+  };
+
+  const laptopsId = findSubId(['laptop']);
+  const phonesId = findSubId(['smartphone', 'phone']);
+  const headphonesId = findSubId(['headphone']);
+  const earbudsId = findSubId(['ear bud', 'earbud']);
+  const displaysId = findSubId(['monitor', 'display']);
+  const keyboardsId = findSubId(['keyboard']);
+  const camerasId = findSubId(['camera', 'vr', 'mouse']);
+  const audioCatId = findCatId(['audio']);
 
   return (
     <main className="overflow-x-hidden">
@@ -340,7 +360,7 @@ export default async function HomePage() {
                 <FiArrowRight className="w-4 h-4" />
               </Link>
               <Link
-                href="/products/cat_audio"
+                href={`/products/${audioCatId}`}
                 className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl text-sm font-semibold text-ink-secondary hover:text-ink transition-colors"
               >
                 Explore all audio

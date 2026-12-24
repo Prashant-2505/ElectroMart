@@ -9,7 +9,7 @@ import { FiLogOut, FiPackage, FiUser } from 'react-icons/fi';
 import { useAuth } from '@/context/authContext';
 import { logout } from '@/services/auth/logout';
 import { getAllOrders, userUpdate } from '@/services/user';
-import { formatINR, formatShortDate } from '@/lib/format';
+import { formatINR, formatShortDate, resolveImageUrl } from '@/lib/format';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -181,7 +181,7 @@ export default function ProfilePage() {
                         <div key={idx} className="flex items-center gap-3.5">
                           <div className="relative w-14 h-12 rounded-lg overflow-hidden bg-[#F3F4F6] shrink-0">
                             <Image
-                              src={item?.image || '/image/laptop-silver.jpg'}
+                              src={resolveImageUrl(item?.image, item?.productName || '')}
                               alt={item?.productName || 'Order item'}
                               fill
                               sizes="56px"

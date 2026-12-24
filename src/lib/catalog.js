@@ -3,7 +3,14 @@ import Category from '@/models/category';
 import Product from '@/models/product';
 import SubCategory from '@/models/subCategory';
 import { cacheInvalidatePattern, withCache } from '@/lib/redis';
-import { escapeRegex, getDiscountPercent, getEffectivePrice, isValidObjectId } from '@/lib/format';
+import {
+  escapeRegex,
+  getDiscountPercent,
+  getEffectivePrice,
+  isValidObjectId,
+  normalizeCategoryMedia,
+  normalizeProductMedia,
+} from '@/lib/format';
 import { SEED_CATEGORIES, SEED_PRODUCTS, SEED_SUBCATEGORIES } from '@/lib/seedData';
 
 const TTL = {
@@ -16,6 +23,14 @@ const TTL = {
 
 function serialize(doc) {
   return JSON.parse(JSON.stringify(doc));
+}
+
+function hydrateProduct(doc) {
+  return normalizeProductMedia(serialize(doc));
+}
+
+function hydrateCategory(doc) {
+  return normalizeCategoryMedia(serialize(doc));
 }
 
 async function tryConnect() {
@@ -113,7 +128,7 @@ function filterAndSortSeedProducts({
 }
 
 export async function getNavigationData() {
-  return withCache('nav:all', TTL.NAVIGATION, async () => {
+  return withCache('nav:v2:all', TTL.NAVIGATION, async () => {
     const dbReady = await tryConnect();
     if (dbReady) {
       try {
@@ -122,20 +137,22 @@ export async function getNavigationData() {
           SubCategory.find({}).sort({ name: 1 }).lean(),
         ]);
         if (categories.length > 0) {
+          const cleanCats = categories.map(hydrateCategory);
+          const cleanSubs = subCategories.map(hydrateCategory);
           const grouped = {};
-          for (const cat of categories) {
+          for (const cat of cleanCats) {
             grouped[String(cat._id)] = [];
           }
-          for (const sub of subCategories) {
+          for (const sub of cleanSubs) {
             const pid = String(sub.parentCategory);
             if (!grouped[pid]) grouped[pid] = [];
-            grouped[pid].push(serialize(sub));
+            grouped[pid].push(sub);
           }
           return {
             source: 'mongodb',
-            categories: serialize(categories),
+            categories: cleanCats,
             subCategoriesByParent: grouped,
-            subCategories: serialize(subCategories),
+            subCategories: cleanSubs,
           };
         }
       } catch (err) {
@@ -159,21 +176,21 @@ export async function getNavigationData() {
 }
 
 export async function getHomeCatalogData() {
-  return withCache('home:payload', TTL.HOME, async () => {
+  return withCache('home:v2:payload', TTL.HOME, async () => {
     const dbReady = await tryConnect();
     if (dbReady) {
       try {
         const [categories, subCategories, products] = await Promise.all([
-          Category.find({}).limit(6).lean(),
-          SubCategory.find({}).limit(12).lean(),
+          Category.find({}).limit(10).lean(),
+          SubCategory.find({}).limit(20).lean(),
           Product.find({}).sort({ createdAt: -1 }).limit(12).lean(),
         ]);
         if (products.length > 0) {
           return {
             source: 'mongodb',
-            categories: serialize(categories),
-            subCategories: serialize(subCategories),
-            featuredProducts: serialize(products),
+            categories: categories.map(hydrateCategory),
+            subCategories: subCategories.map(hydrateCategory),
+            featuredProducts: products.map(hydrateProduct),
           };
         }
       } catch (err) {
@@ -203,7 +220,7 @@ export async function queryProducts(options = {}) {
     limit = 40,
   } = options;
 
-  const cacheKey = `products:${JSON.stringify({
+  const cacheKey = `products:v2:${JSON.stringify({
     subCategoryId,
     keyword: keyword.trim().toLowerCase(),
     minPrice: minPrice ?? null,
@@ -227,7 +244,7 @@ export async function queryProducts(options = {}) {
             const sub = await SubCategory.findById(subCategoryId).lean();
             if (sub) {
               query.category = sub._id;
-              categoryMeta = serialize(sub);
+              categoryMeta = hydrateCategory(sub);
             } else {
               const cat = await Category.findById(subCategoryId).lean();
               if (cat) {
@@ -235,7 +252,7 @@ export async function queryProducts(options = {}) {
                   .select('_id')
                   .lean();
                 query.category = { $in: subs.map((s) => s._id) };
-                categoryMeta = serialize(cat);
+                categoryMeta = hydrateCategory(cat);
               }
             }
           }
@@ -276,7 +293,7 @@ export async function queryProducts(options = {}) {
             .limit(Math.min(100, Number(limit) || 40))
             .lean();
 
-          let products = serialize(docs);
+          let products = docs.map(hydrateProduct);
           if (sort === 'discount') {
             products.sort((a, b) => getDiscountPercent(b) - getDiscountPercent(a));
           }
@@ -323,7 +340,7 @@ export async function queryProducts(options = {}) {
 export async function getProductDetail(productId) {
   if (!productId) return null;
 
-  return withCache(`product:${productId}`, TTL.PRODUCT_DETAIL, async () => {
+  return withCache(`product:v2:${productId}`, TTL.PRODUCT_DETAIL, async () => {
     const dbReady = await tryConnect();
     if (dbReady && isValidObjectId(productId)) {
       try {
@@ -338,9 +355,9 @@ export async function getProductDetail(productId) {
           const subCat = await SubCategory.findById(doc.category).lean();
           return {
             source: 'mongodb',
-            product: serialize(doc),
-            category: subCat ? serialize(subCat) : null,
-            related: serialize(relatedDocs),
+            product: hydrateProduct(doc),
+            category: subCat ? hydrateCategory(subCat) : null,
+            related: relatedDocs.map(hydrateProduct),
           };
         }
       } catch (err) {
